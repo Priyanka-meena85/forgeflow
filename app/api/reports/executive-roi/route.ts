@@ -71,7 +71,11 @@ export async function GET(req: NextRequest) {
     if (format === "html") {
       const html = generatePrintableExecutiveReportHtml(reportData);
       return new NextResponse(html, {
-        headers: { "Content-Type": "text/html; charset=utf-8" },
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
+          "X-Content-Type-Options": "nosniff",
+        },
       });
     }
 
@@ -80,9 +84,18 @@ export async function GET(req: NextRequest) {
       report: reportData,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to generate ROI report";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[reports/executive-roi] GET failed:", err);
+    return NextResponse.json({ error: "Failed to generate ROI report" }, { status: 500 });
   }
+}
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function generatePrintableExecutiveReportHtml(data: {
@@ -114,7 +127,7 @@ function generatePrintableExecutiveReportHtml(data: {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Executive AEO &amp; Search ROI Digest - ${data.organization.name}</title>
+  <title>Executive AEO &amp; Search ROI Digest - ${escapeHtml(data.organization.name)}</title>
   <style>
     @page { size: A4; margin: 15mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; margin: 0; padding: 24px; font-size: 13px; line-height: 1.5; background: #fff; }
@@ -152,9 +165,9 @@ function generatePrintableExecutiveReportHtml(data: {
       <div style="font-size: 12px; color: #64748b; margin-top: 2px;">Answer Engine Optimization &amp; Search ROI Intelligence</div>
     </div>
     <div class="meta">
-      <div><strong>Report ID:</strong> ${data.reportId}</div>
-      <div><strong>Period:</strong> ${data.billingPeriod}</div>
-      <div><strong>Client:</strong> ${data.organization.name}</div>
+      <div><strong>Report ID:</strong> ${escapeHtml(data.reportId)}</div>
+      <div><strong>Period:</strong> ${escapeHtml(data.billingPeriod)}</div>
+      <div><strong>Client:</strong> ${escapeHtml(data.organization.name)}</div>
     </div>
   </div>
 
@@ -164,7 +177,7 @@ function generatePrintableExecutiveReportHtml(data: {
   </p>
 
   <div class="takeaway">
-    <strong>Executive Summary:</strong> ${data.executiveTakeaway}
+    <strong>Executive Summary:</strong> ${escapeHtml(data.executiveTakeaway)}
   </div>
 
   <div class="grid">
@@ -200,11 +213,11 @@ function generatePrintableExecutiveReportHtml(data: {
     <tbody>
       ${data.topPerformingTopics.map((t) => `
         <tr>
-          <td><strong>${t.title}</strong></td>
-          <td>${t.equipment}</td>
-          <td>${t.standard}</td>
-          <td><span style="color: #15803d; font-weight: bold;">CITED: ${t.citations}</span></td>
-          <td style="text-align: right; font-family: monospace; font-weight: bold; color: #0f172a;">${t.attributedValue}</td>
+          <td><strong>${escapeHtml(t.title)}</strong></td>
+          <td>${escapeHtml(t.equipment)}</td>
+          <td>${escapeHtml(t.standard)}</td>
+          <td><span style="color: #15803d; font-weight: bold;">CITED: ${escapeHtml(t.citations)}</span></td>
+          <td style="text-align: right; font-family: monospace; font-weight: bold; color: #0f172a;">${escapeHtml(t.attributedValue)}</td>
         </tr>
       `).join("")}
     </tbody>

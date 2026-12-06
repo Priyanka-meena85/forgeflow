@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, isOrgAdmin } from "@/lib/auth";
+import { assertSafeUrl } from "@/lib/ssrf";
 import { db } from "@/lib/db";
 import { recordAuditLog } from "@/lib/audit";
 import { encryptSecret, maskSecret } from "@/lib/crypto";
@@ -32,8 +33,8 @@ export async function GET(req: NextRequest) {
       })),
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[CMS Integrations] Request failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -44,13 +45,35 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    if (!isOrgAdmin(session.user.role)) {
+      return NextResponse.json({ error: "Only Owners and Admins can connect CMS integrations." }, { status: 403 });
+    }
+
     const orgId = session.user.organizationId || "seed-org-industrial";
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
 
     const { provider, name, endpointUrl, apiKey, targetCollectionId, autoPublishApproved } = body;
 
-    if (!provider || !name || !endpointUrl) {
+    if (
+      typeof provider !== "string" || !provider || provider.length > 50 ||
+      typeof name !== "string" || !name || name.length > 200 ||
+      typeof endpointUrl !== "string" || !endpointUrl
+    ) {
       return NextResponse.json({ error: "Provider, name, and endpointUrl are required." }, { status: 400 });
+    }
+    if (apiKey !== undefined && apiKey !== null && (typeof apiKey !== "string" || apiKey.length > 4096)) {
+      return NextResponse.json({ error: "Invalid apiKey." }, { status: 400 });
+    }
+    if (targetCollectionId !== undefined && targetCollectionId !== null && (typeof targetCollectionId !== "string" || targetCollectionId.length > 200)) {
+      return NextResponse.json({ error: "Invalid targetCollectionId." }, { status: 400 });
+    }
+    try {
+      await assertSafeUrl(endpointUrl);
+    } catch {
+      return NextResponse.json({ error: "endpointUrl must be a public http(s) URL." }, { status: 400 });
     }
 
     // Encrypt CMS API Key at Rest with AES-256-GCM
@@ -83,10 +106,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       message: `CMS integration '${created.name}' successfully connected.`,
-      integration: created,
+      integration: {
+        id: created.id,
+        provider: created.provider,
+        name: created.name,
+        endpointUrl: created.endpointUrl,
+        targetCollectionId: created.targetCollectionId,
+        status: created.status,
+        autoPublishApproved: created.autoPublishApproved,
+        createdAt: created.createdAt,
+      },
     }, { status: 201 });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[CMS Integrations] Request failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

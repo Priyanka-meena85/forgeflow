@@ -21,12 +21,13 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: true, job });
     }
 
-    const limit = parseInt(searchParams.get("limit") || "20", 10);
+    const parsedLimit = parseInt(searchParams.get("limit") || "20", 10);
+    const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 100) : 20;
     const jobs = listJobs(orgId, limit);
     return NextResponse.json({ success: true, jobs });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("jobs error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -54,6 +55,13 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
+    if (payload !== undefined && (typeof payload !== "object" || payload === null || Array.isArray(payload))) {
+      return NextResponse.json({ error: "payload must be an object." }, { status: 400 });
+    }
+    if (payload && JSON.stringify(payload).length > 100_000) {
+      return NextResponse.json({ error: "payload is too large." }, { status: 413 });
+    }
+
     const orgId = session.user.organizationId || "seed-org-industrial";
     const job = enqueueJob({
       type: type as JobType,
@@ -64,8 +72,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, job }, { status: 202 });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("jobs error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -83,6 +91,12 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Job id is required" }, { status: 400 });
     }
 
+    // Scope to caller's organization before cancelling.
+    const existing = getJob(jobId);
+    if (!existing || existing.organizationId !== session.user.organizationId) {
+      return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    }
+
     const cancelled = cancelJob(jobId);
     if (!cancelled) {
       return NextResponse.json({ error: "Job cannot be cancelled (either not found or already terminal)" }, { status: 400 });
@@ -90,7 +104,7 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json({ success: true, message: `Job ${jobId} cancelled successfully` });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("jobs error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

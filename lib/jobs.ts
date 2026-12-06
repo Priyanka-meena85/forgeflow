@@ -219,7 +219,8 @@ async function runJobAsync(
       resultDraftIds: createdDraftIds,
     });
   } catch (err) {
-    const errorMsg = err instanceof Error ? err.message : "Unexpected generation failure.";
+    // Raw error text stays in server logs; job.error is returned to clients.
+    const errorMsg = "Generation failed. Please retry or contact support.";
     console.error(`[JobEngine] Job ${jobId} failed:`, err);
     await updateJobState(jobId, {
       status: "FAILED",

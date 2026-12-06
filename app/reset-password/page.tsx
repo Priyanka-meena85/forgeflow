@@ -21,8 +21,8 @@ function ResetPasswordContent() {
       setErrorMessage("Missing reset token. Please request a new password reset link.");
       return;
     }
-    if (password.length < 8) {
-      setErrorMessage("Password must be at least 8 characters.");
+    if (password.length < 10) {
+      setErrorMessage("Password must be at least 10 characters (letters + a number or symbol).");
       return;
     }
     if (password !== confirmPassword) {
@@ -96,7 +96,7 @@ function ResetPasswordContent() {
           <div>
             <h2 className="text-lg font-bold text-slate-900">Set New Password</h2>
             <p className="text-xs text-slate-500 mt-1">
-              Choose a strong password with at least 8 characters to secure your workspace.
+              Choose a strong password with at least 10 characters (letters + a number or symbol) to secure your workspace.
             </p>
           </div>
 
@@ -141,14 +141,14 @@ function ResetPasswordContent() {
                   id="new-pass"
                   type={showPassword ? "text" : "password"}
                   required
-                  minLength={8}
+                  minLength={10}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 8 characters"
+                  placeholder="At least 10 characters"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono shadow-2xs"
                 />
                 <div className="text-2xs font-mono text-slate-400 mt-1 flex justify-between">
-                  <span>Minimum 8 characters</span>
+                  <span>Minimum 10 characters</span>
                   <span>{password.length}/8+</span>
                 </div>
               </div>
@@ -161,7 +161,7 @@ function ResetPasswordContent() {
                   id="confirm-pass"
                   type={showPassword ? "text" : "password"}
                   required
-                  minLength={8}
+                  minLength={10}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter password"

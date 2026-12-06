@@ -56,7 +56,7 @@ async function run() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         email: "admin@accudrive.io",
-        password: "ForgeFlow2026!"
+        password: process.env.TEST_PASSWORD
       })
     });
     const setCookie = loginRes.headers.get("set-cookie");

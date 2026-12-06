@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, isOrgAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { recordAuditLog } from "@/lib/audit";
 
@@ -8,6 +8,9 @@ export async function GET() {
     const session = await getSession();
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (!isOrgAdmin(session.user.role)) {
+      return NextResponse.json({ error: "Only Owners and Admins can export tenant data." }, { status: 403 });
     }
 
     const orgId = session.user.organizationId || "seed-org-industrial";
@@ -36,8 +39,8 @@ export async function GET() {
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/compliance/gdpr] Request failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -48,8 +51,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { confirmationText } = body;
+    if (session.user.role !== "OWNER") {
+      return NextResponse.json({ error: "Only the organization Owner can request a permanent data purge." }, { status: 403 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const { confirmationText } = (body || {}) as { confirmationText?: unknown };
 
     if (confirmationText !== "CONFIRM_PERMANENT_PURGE") {
       return NextResponse.json(
@@ -77,7 +84,7 @@ export async function POST(req: NextRequest) {
       status: "COMPLETED",
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/compliance/gdpr] Request failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

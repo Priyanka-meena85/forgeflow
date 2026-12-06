@@ -229,6 +229,24 @@ export function PublicFooter() {
             <Link href="/integrations" className="hover:text-slate-800 transition">
               Integrations
             </Link>
+            <Link href="/privacy" className="hover:text-slate-800 transition">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-slate-800 transition">
+              Terms
+            </Link>
+            <a href="mailto:contact@forgeflow.io" className="hover:text-sky-600 transition font-mono">
+              contact@forgeflow.io
+            </a>
+            <a
+              href="https://www.linkedin.com/company/forgeflow-industrial"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-sky-600 transition font-semibold text-slate-700 flex items-center gap-1"
+            >
+              <span>LinkedIn</span>
+              <span className="text-[10px]">↗</span>
+            </a>
             <Link href="/trust" className="hover:text-slate-800 transition font-medium text-slate-700">
               Trust &amp; Security
             </Link>

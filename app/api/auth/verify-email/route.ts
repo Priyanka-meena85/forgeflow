@@ -2,9 +2,14 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { hashToken } from "@/lib/tokens";
 import { errorResponse } from "@/lib/http";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 export async function POST(request: Request) {
   try {
+    if (!(await checkRateLimit(`verify-email:${getClientIp(request)}`, 20, 15 * 60)).success) {
+      return errorResponse("Too many attempts. Please try again later.", 429);
+    }
+
     const body: unknown = await request.json().catch(() => null);
     if (!body || typeof body !== "object") return errorResponse("Invalid request body.", 400);
 
@@ -61,7 +66,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Verification error:", error);
     return errorResponse(
-      error instanceof Error ? error.message : "Failed to verify email. Please try again.",
+      "Failed to verify email. Please try again.",
       500,
     );
   }

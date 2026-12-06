@@ -13,7 +13,11 @@ export async function POST(request: Request) {
 
     // If webhook secret isn't provided or in dev mode, acknowledge gracefully
     if (!webhookSecret || webhookSecret === "whsec_placeholder") {
-      console.info("[Stripe Webhook Dev Notice]: Webhook received in test mode.");
+      // Never accept unsigned billing events in production.
+      if (process.env.NODE_ENV === "production") {
+        return NextResponse.json({ error: "Stripe webhook is not configured." }, { status: 503 });
+      }
+      console.info("[Stripe Webhook Dev Notice]: Webhook received in test mode (signature not verified, no changes applied).");
       return NextResponse.json({ received: true });
     }
 

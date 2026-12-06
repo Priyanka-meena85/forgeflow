@@ -80,8 +80,8 @@ export async function GET() {
       canonicalPolicy: "Strict rel='canonical' preservation to prevent Google search index cannibalization",
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/distributor/syndicate] Request failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -93,10 +93,18 @@ export async function POST(req: NextRequest) {
     }
 
     const orgId = session.user.organizationId || "seed-org-industrial";
-    const body = await req.json();
-    const { distributorId, action } = body;
+    const body = await req.json().catch(() => null);
+    const { distributorId, action } = (body || {}) as { distributorId?: unknown; action?: unknown };
+    if (typeof distributorId !== "string" || distributorId.length > 100) {
+      return NextResponse.json({ error: "distributorId is required." }, { status: 400 });
+    }
 
-    const hubs = memoryDistributors.get(orgId) || memoryDistributors.get("seed-org-industrial") || [];
+    // Tenant isolation: never mutate the shared demo records; give this org its own copy.
+    let hubs = memoryDistributors.get(orgId);
+    if (!hubs) {
+      hubs = (memoryDistributors.get("seed-org-industrial") || []).map((h) => ({ ...h }));
+      memoryDistributors.set(orgId, hubs);
+    }
     const target = hubs.find((h) => h.id === distributorId);
 
     if (!target) {
@@ -141,7 +149,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/distributor/syndicate] Request failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

@@ -79,13 +79,13 @@ export async function POST(
     const reviewStatus = decision === "approve" ? ReviewStatus.APPROVED : ReviewStatus.CHANGES_REQUESTED;
     const reviewDate = new Date();
     const notes = typeof reviewerNotes === "string" && reviewerNotes.trim()
-      ? reviewerNotes.trim()
+      ? reviewerNotes.trim().slice(0, 4000)
       : decision === "approve"
         ? `Approved by ${activeReviewer.name} (${activeReviewer.credentials}). All operating envelopes and regulatory standards verified.`
         : "Revisions requested: Please tighten engineering tolerances and update referenced standards.";
 
     const itemsToSave = Array.isArray(verificationItems) && verificationItems.length > 0
-      ? verificationItems.map((item) => String(item))
+      ? verificationItems.slice(0, 50).map((item) => String(item).slice(0, 500))
       : DEFAULT_VERIFICATION_CHECKLIST;
 
     // Update or create the PageReview
@@ -191,12 +191,12 @@ export async function POST(
         reviewerName: activeReviewer.name,
         reviewerCredentials: activeReviewer.credentials,
         decision,
-        notes: reviewerNotes ?? "",
+        notes,
         verifiedChecklistCount: itemsToSave.length,
       },
       details: decision === "approve" 
         ? `Application Engineer ${activeReviewer.name} approved tolerances and standards.`
-        : `Changes requested by ${activeReviewer.name}: ${reviewerNotes || "Spec revisions needed"}.`,
+        : `Changes requested by ${activeReviewer.name}: ${notes}.`,
     });
 
     return NextResponse.json({

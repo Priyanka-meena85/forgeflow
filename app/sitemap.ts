@@ -1,137 +1,64 @@
-import { MetadataRoute } from "next";
-import { INDUSTRIAL_SECTORS, IndustrySector } from "@/lib/industriesDirectory";
-import { db } from "@/lib/db";
-import { getSitemapEntries } from "@/lib/publishScheduler";
+import type { MetadataRoute } from "next";
+import { INDUSTRIAL_SECTORS } from "@/lib/industriesDirectory";
+import { BLOG_POSTS, blogPostIsoDate } from "@/lib/blogPosts";
+import { absoluteUrl } from "@/lib/seo";
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://forgeflow.ai";
+/**
+ * XML sitemap served at /sitemap.xml — submit it in Google Search Console and
+ * Bing Webmaster Tools.
+ *
+ * Only lists ForgeFlow's own public, indexable marketing URLs. Customer drafts are
+ * published to the customer's own domains/CMS, so they belong in *their* sitemaps:
+ * listing them here would leak tenant data and search engines reject cross-host URLs.
+ */
 
-  const staticRoutes: MetadataRoute.Sitemap = [
-    {
-      url: `${baseUrl}`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 1.0,
-    },
-    {
-      url: `${baseUrl}/features`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/industries`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/pricing`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/integrations`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/demo`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/case-studies`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/blog`,
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/partners`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.7,
-    },
-    {
-      url: `${baseUrl}/changelog`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.7,
-    },
-    {
-      url: `${baseUrl}/vs/clearscope`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/privacy`,
-      lastModified: new Date(),
-      changeFrequency: "yearly",
-      priority: 0.3,
-    },
-    {
-      url: `${baseUrl}/terms`,
-      lastModified: new Date(),
-      changeFrequency: "yearly",
-      priority: 0.3,
-    },
-  ];
+// Stable "last updated" date for static marketing pages. Bump on meaningful content changes
+// (using `new Date()` makes every URL look modified on each crawl, which search engines ignore).
+const CONTENT_UPDATED = new Date("2026-12-06");
 
-  const industryRoutes: MetadataRoute.Sitemap = INDUSTRIAL_SECTORS.map((sector: IndustrySector) => ({
-    url: `${baseUrl}/industries/${sector.slug}`,
-    lastModified: new Date(),
+type Freq = NonNullable<MetadataRoute.Sitemap[number]["changeFrequency"]>;
+
+const STATIC_ROUTES: Array<{ path: string; priority: number; changeFrequency: Freq }> = [
+  { path: "/", priority: 1.0, changeFrequency: "weekly" },
+  { path: "/features", priority: 0.9, changeFrequency: "weekly" },
+  { path: "/industries", priority: 0.9, changeFrequency: "weekly" },
+  { path: "/pricing", priority: 0.9, changeFrequency: "monthly" },
+  { path: "/demo", priority: 0.9, changeFrequency: "monthly" },
+  { path: "/audit", priority: 0.9, changeFrequency: "monthly" },
+  { path: "/integrations", priority: 0.8, changeFrequency: "monthly" },
+  { path: "/case-studies", priority: 0.8, changeFrequency: "weekly" },
+  { path: "/blog", priority: 0.8, changeFrequency: "weekly" },
+  { path: "/vs/clearscope", priority: 0.8, changeFrequency: "monthly" },
+  { path: "/trust", priority: 0.7, changeFrequency: "monthly" },
+  { path: "/partners", priority: 0.7, changeFrequency: "monthly" },
+  { path: "/workflow-guide", priority: 0.6, changeFrequency: "monthly" },
+  { path: "/changelog", priority: 0.6, changeFrequency: "weekly" },
+  { path: "/auth/register", priority: 0.5, changeFrequency: "yearly" },
+  { path: "/privacy", priority: 0.3, changeFrequency: "yearly" },
+  { path: "/terms", priority: 0.3, changeFrequency: "yearly" },
+];
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  const staticRoutes: MetadataRoute.Sitemap = STATIC_ROUTES.map((route) => ({
+    url: absoluteUrl(route.path),
+    lastModified: CONTENT_UPDATED,
+    changeFrequency: route.changeFrequency,
+    priority: route.priority,
+  }));
+
+  const industryRoutes: MetadataRoute.Sitemap = INDUSTRIAL_SECTORS.map((sector) => ({
+    url: absoluteUrl(`/industries/${sector.slug}`),
+    lastModified: CONTENT_UPDATED,
     changeFrequency: "weekly",
     priority: 0.85,
   }));
 
-  // Dynamically query database for all published technical drafts
-  let dynamicArticleRoutes: MetadataRoute.Sitemap = [];
-  try {
-    const publishedDrafts = await db.draft.findMany({
-      where: { status: "PUBLISHED" },
-      select: {
-        id: true,
-        title: true,
-        keyword: true,
-        publishedUrl: true,
-        publishedAt: true,
-        updatedAt: true,
-      },
-      take: 1000,
-    });
-
-    dynamicArticleRoutes = publishedDrafts.map((draft) => {
-      const slug = draft.publishedUrl
-        ? draft.publishedUrl
-        : `${baseUrl}/articles/${draft.keyword.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-      return {
-        url: slug.startsWith("http") ? slug : `${baseUrl}${slug.startsWith("/") ? "" : "/"}${slug}`,
-        lastModified: draft.publishedAt || draft.updatedAt || new Date(),
-        changeFrequency: "weekly",
-        priority: 0.9,
-      };
-    });
-  } catch (err) {
-    console.warn("[Sitemap Engine] Database query skipped or offline, using scheduler fallback:", err);
-  }
-
-  // Include scheduled / published queue articles
-  const schedulerEntries: MetadataRoute.Sitemap = getSitemapEntries().map((entry) => ({
-    url: entry.url,
-    lastModified: new Date(entry.lastmod),
-    changeFrequency: entry.changefreq,
-    priority: entry.priority,
+  const blogRoutes: MetadataRoute.Sitemap = BLOG_POSTS.map((post) => ({
+    url: absoluteUrl(`/blog/${post.slug}`),
+    lastModified: new Date(blogPostIsoDate(post)),
+    changeFrequency: "monthly",
+    priority: 0.75,
   }));
 
-  return [...staticRoutes, ...industryRoutes, ...dynamicArticleRoutes, ...schedulerEntries];
+  return [...staticRoutes, ...industryRoutes, ...blogRoutes];
 }

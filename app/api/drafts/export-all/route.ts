@@ -2,7 +2,9 @@ import { getSessionUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { safeJson } from "@/lib/http";
 
-function escapeCsvField(val: string): string {
+function escapeCsvField(raw: string): string {
+  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR).
+  const val = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   if (val.includes(",") || val.includes('"') || val.includes("\n") || val.includes("\r")) {
     return `"${val.replace(/"/g, '""')}"`;
   }

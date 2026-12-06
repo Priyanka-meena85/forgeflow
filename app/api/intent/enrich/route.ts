@@ -67,9 +67,20 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { companyName = "Enterprise Manufacturer", domain = "enterprise.com" } = body;
+    const raw = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+    const companyName =
+      typeof raw.companyName === "string" && raw.companyName.trim()
+        ? raw.companyName.trim().slice(0, 160)
+        : "Enterprise Manufacturer";
+    const domainInput = typeof raw.domain === "string" ? raw.domain.trim().toLowerCase() : "";
+    if (domainInput && !/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domainInput)) {
+      return NextResponse.json({ error: "Invalid domain." }, { status: 400 });
+    }
+    const domain = domainInput || "enterprise.com";
 
-    const matched = companyPersonaTemplates[companyName] || [
+    const matched = (Object.prototype.hasOwnProperty.call(companyPersonaTemplates, companyName)
+      ? companyPersonaTemplates[companyName]
+      : null) || [
       {
         id: `lead_${Date.now()}_1`,
         name: "Dr. Alexander Wright, PE",
@@ -101,7 +112,7 @@ export async function POST(req: NextRequest) {
       enrichmentSource: "B2B Professional Graph Intel (Verified)",
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("intent/enrich error:", err);
+    return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

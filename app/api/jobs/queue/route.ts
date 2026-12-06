@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, isOrgAdmin } from "@/lib/auth";
 import { enqueueAsyncJob, listJobsForOrg, listDlqJobs, replayDlqJob, purgeDlq, getQueueMetrics, type JobType } from "@/lib/queue";
+
+const VALID_JOB_TYPES: JobType[] = [
+  "CAD_INGESTION",
+  "BATCH_SCHEMA_CRAWL",
+  "COMPETITOR_SERP_HARVEST",
+  "SITEMAP_INDEXING",
+  "AEO_DISCLOSURE_AUDIT",
+];
 import { recordAuditLog } from "@/lib/audit";
 
 export async function GET() {
@@ -22,8 +30,8 @@ export async function GET() {
       dlqJobs,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("jobs/queue error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -44,8 +52,16 @@ export async function POST(req: NextRequest) {
       jobId?: string;
     };
 
+    if ((action === "replay_dlq" || action === "purge_dlq") && !isOrgAdmin(session.user.role)) {
+      return NextResponse.json({ error: "Only Owners and Admins can manage the dead-letter queue." }, { status: 403 });
+    }
+
     if (action === "replay_dlq") {
-      if (!jobId) return NextResponse.json({ error: "jobId required to replay from DLQ." }, { status: 400 });
+      if (!jobId || typeof jobId !== "string") return NextResponse.json({ error: "jobId required to replay from DLQ." }, { status: 400 });
+      // Scope to caller's organization before replaying.
+      if (!listDlqJobs(orgId).some((j) => j.id === jobId)) {
+        return NextResponse.json({ error: "Job not found in DLQ." }, { status: 404 });
+      }
       const replayed = replayDlqJob(jobId);
       if (!replayed) return NextResponse.json({ error: "Job not found in DLQ." }, { status: 404 });
 
@@ -76,8 +92,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, message: `Purged ${purgedCount} dead jobs.` });
     }
 
-    if (!type) {
-      return NextResponse.json({ error: "Job type is required." }, { status: 400 });
+    if (!type || !VALID_JOB_TYPES.includes(type)) {
+      return NextResponse.json({ error: "A valid job type is required." }, { status: 400 });
+    }
+    if (payload !== undefined && (typeof payload !== "object" || payload === null || Array.isArray(payload))) {
+      return NextResponse.json({ error: "payload must be an object." }, { status: 400 });
+    }
+    if (payload && JSON.stringify(payload).length > 100_000) {
+      return NextResponse.json({ error: "payload is too large." }, { status: 413 });
     }
 
     const job = await enqueueAsyncJob({
@@ -93,7 +115,7 @@ export async function POST(req: NextRequest) {
       job,
     }, { status: 202 });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("jobs/queue error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

@@ -1,6 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { recordAuditLog } from "@/lib/audit";
+import { revokeAllSessions } from "@/lib/auth";
+import { authenticateScim, scimError } from "../../_auth";
+
+type ScimUserRecord = {
+  id: string;
+  organizationId: string;
+  email: string;
+  name: string | null;
+  role: string;
+  createdAt: Date;
+  updatedAt: Date;
+  deactivatedAt?: Date | null;
+  deletedAt?: Date | null;
+};
+
+/** Load a user of the authenticated tenant; soft-deleted users are invisible (SCIM requires 404 after DELETE). */
+async function findTenantUser(id: string, organizationId: string): Promise<ScimUserRecord | null> {
+  const user = (await db.user.findUnique({ where: { id } })) as ScimUserRecord | null;
+  if (!user || user.organizationId !== organizationId || user.deletedAt) return null;
+  return user;
+}
+
+/** Interpret SCIM boolean values (Azure AD sends "True"/"False" strings). */
+function parseScimBool(value: unknown): boolean | null {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string" && /^(true|false)$/i.test(value)) return value.toLowerCase() === "true";
+  return null;
+}
 
 function formatScimUser(user: { id: string; email: string; name: string | null; role: string; createdAt: Date; updatedAt: Date }, active = true) {
   const parts = (user.name || "Application Engineer").split(" ");
@@ -28,67 +56,66 @@ function formatScimUser(user: { id: string; email: string; name: string | null; 
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const authHeader = req.headers.get("authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
-      return NextResponse.json(
-        { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "401", detail: "Valid SCIM Bearer token required." },
-        { status: 401, headers: { "Content-Type": "application/scim+json" } },
-      );
-    }
+    const auth = await authenticateScim(req);
+    if (!auth.ok) return auth.response;
+    const organizationId = auth.organizationId;
 
     const { id } = await params;
-    const user = await db.user.findUnique({ where: { id } });
+    // Tenant isolation: users of other organizations are treated as non-existent.
+    const user = await findTenantUser(id, organizationId);
+    if (!user) return scimError(404, "User not found.");
 
-    if (!user) {
-      return NextResponse.json(
-        { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "404", detail: `User ${id} not found.` },
-        { status: 404, headers: { "Content-Type": "application/scim+json" } },
-      );
-    }
-
-    return NextResponse.json(formatScimUser(user), {
+    return NextResponse.json(formatScimUser(user, !user.deactivatedAt), {
       headers: { "Content-Type": "application/scim+json; charset=utf-8" },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json(
-      { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "500", detail: message },
-      { status: 500, headers: { "Content-Type": "application/scim+json" } },
-    );
+    console.error("[scim] Users/[id] failed:", err);
+    return scimError(500, "Internal server error");
   }
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const authHeader = req.headers.get("authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
-      return NextResponse.json(
-        { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "401", detail: "Valid SCIM Bearer token required." },
-        { status: 401, headers: { "Content-Type": "application/scim+json" } },
-      );
-    }
+    const auth = await authenticateScim(req);
+    if (!auth.ok) return auth.response;
+    const organizationId = auth.organizationId;
 
     const { id } = await params;
-    const user = await db.user.findUnique({ where: { id } });
+    let user = await findTenantUser(id, organizationId);
+    if (!user) return scimError(404, "User not found.");
 
-    if (!user) {
-      return NextResponse.json(
-        { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "404", detail: `User ${id} not found.` },
-        { status: 404, headers: { "Content-Type": "application/scim+json" } },
-      );
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || !Array.isArray(body.Operations)) {
+      return scimError(400, "Invalid SCIM PatchOp payload.");
     }
 
-    const body = await req.json();
-    let isActive = true;
-
-    // Check for Okta automated de-provisioning signal: Operations: [{ op: "replace", path: "active", value: false }]
-    if (Array.isArray(body.Operations)) {
-      for (const op of body.Operations) {
-        if (op.path === "active" || op.path === "Active") {
-          isActive = Boolean(op.value);
-        }
+    // Supports both forms IdPs send:
+    //   Okta:     { op: "replace", path: "active", value: false }
+    //   Azure AD: { op: "Replace", path: "active", value: "False" }  or  { op: "replace", value: { active: false } }
+    let requestedActive: boolean | null = null;
+    let displayName: string | null = null;
+    for (const op of body.Operations as Array<{ op?: string; path?: string; value?: unknown }>) {
+      if (typeof op?.op !== "string" || !/^(replace|add)$/i.test(op.op)) continue;
+      const path = typeof op.path === "string" ? op.path.toLowerCase() : "";
+      if (path === "active") requestedActive = parseScimBool(op.value) ?? requestedActive;
+      if ((path === "displayname" || path === "name.formatted") && typeof op.value === "string") displayName = op.value;
+      if (!path && op.value && typeof op.value === "object") {
+        const v = op.value as Record<string, unknown>;
+        if ("active" in v) requestedActive = parseScimBool(v.active) ?? requestedActive;
+        if (typeof v.displayName === "string") displayName = v.displayName;
       }
     }
+
+    const data: Record<string, unknown> = {};
+    if (requestedActive === false && !user.deactivatedAt) data.deactivatedAt = new Date();
+    if (requestedActive === true && user.deactivatedAt) data.deactivatedAt = null;
+    if (displayName !== null) data.name = displayName.replace(/[<>]/g, "").trim().slice(0, 100) || null;
+    if (Object.keys(data).length > 0) {
+      user = (await db.user.update({ where: { id: user.id }, data })) as ScimUserRecord;
+    }
+    // Deprovisioning takes effect immediately: kill every live session.
+    if (requestedActive === false) await revokeAllSessions(user.id);
+    const isActive = !user.deactivatedAt;
 
     await recordAuditLog({
       organizationId: user.organizationId,
@@ -98,40 +125,36 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       resourceType: "DIRECTORY_SYNC",
       resourceId: user.id,
       metadata: { activeState: isActive, provider: "Okta / Azure AD SCIM 2.0" },
-      details: { summary: isActive ? `Updated user ${user.email} attributes via SCIM.` : `Automated Okta de-provisioning executed: Suspended sign-off permissions for ${user.email}.` },
+      details: { summary: isActive ? `Updated user ${user.email} via SCIM.` : `SCIM deprovisioning: deactivated ${user.email} and revoked all sessions.` },
     });
 
     return NextResponse.json(formatScimUser(user, isActive), {
       headers: { "Content-Type": "application/scim+json; charset=utf-8" },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json(
-      { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "500", detail: message },
-      { status: 500, headers: { "Content-Type": "application/scim+json" } },
-    );
+    console.error("[scim] Users/[id] failed:", err);
+    return scimError(500, "Internal server error");
   }
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const authHeader = req.headers.get("authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
-      return NextResponse.json(
-        { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "401", detail: "Valid SCIM Bearer token required." },
-        { status: 401, headers: { "Content-Type": "application/scim+json" } },
-      );
-    }
+    const auth = await authenticateScim(req);
+    if (!auth.ok) return auth.response;
+    const organizationId = auth.organizationId;
 
     const { id } = await params;
-    const user = await db.user.findUnique({ where: { id } });
+    const user = await findTenantUser(id, organizationId);
+    if (!user) return scimError(404, "User not found.");
 
-    if (!user) {
-      return NextResponse.json(
-        { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "404", detail: `User ${id} not found.` },
-        { status: 404, headers: { "Content-Type": "application/scim+json" } },
-      );
-    }
+    // Soft delete: sign-in is blocked and the user disappears from SCIM, while drafts they
+    // authored and the audit trail stay intact. Sessions are revoked immediately.
+    const now = new Date();
+    await db.user.update({
+      where: { id: user.id },
+      data: { deletedAt: now, deactivatedAt: user.deactivatedAt ?? now, mfaSecret: null, mfaRecoveryCodes: null },
+    });
+    await revokeAllSessions(user.id);
 
     await recordAuditLog({
       organizationId: user.organizationId,
@@ -141,15 +164,12 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       resourceType: "DIRECTORY_SYNC",
       resourceId: user.id,
       metadata: { email: user.email },
-      details: { summary: `Permanently removed user ${user.email} via Okta / Azure AD SCIM DELETE call.` },
+      details: { summary: `Removed user ${user.email} via SCIM DELETE (access revoked, history retained).` },
     });
 
     return new NextResponse(null, { status: 204 });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json(
-      { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "500", detail: message },
-      { status: 500, headers: { "Content-Type": "application/scim+json" } },
-    );
+    console.error("[scim] Users/[id] failed:", err);
+    return scimError(500, "Internal server error");
   }
 }

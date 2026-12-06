@@ -2,11 +2,15 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { callGeminiApi } from "@/lib/gemini";
 import { errorResponse } from "@/lib/http";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 export async function POST(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return errorResponse("Sign in to run compliance audits.", 401);
+
+    const rl = await checkRateLimit(`ai-compliance:${user.id}`, 30, 60);
+    if (!rl.success) return errorResponse("Too many requests. Please slow down.", 429);
 
     const body = await request.json().catch(() => null);
     const { title, summary, text, standards } = (body || {}) as {
@@ -18,6 +22,15 @@ export async function POST(request: Request) {
 
     if (!text && !summary) {
       return errorResponse("Please provide text or summary to audit.", 400);
+    }
+    if (
+      (title !== undefined && (typeof title !== "string" || title.length > 300)) ||
+      (summary !== undefined && (typeof summary !== "string" || summary.length > 2000)) ||
+      (text !== undefined && (typeof text !== "string" || text.length > 50000)) ||
+      (standards !== undefined &&
+        (!Array.isArray(standards) || standards.length > 50 || standards.some((s) => typeof s !== "string" || s.length > 100)))
+    ) {
+      return errorResponse("Invalid audit input.", 400);
     }
 
     const prompt = `You are the Lead Compliance Auditor & Industrial Engineering Inspector for ForgeFlow.

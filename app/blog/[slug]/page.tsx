@@ -1,16 +1,25 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { PublicNavbar } from "@/components/PublicNavbar";
 import { PublicFooter } from "@/components/PublicFooter";
+import { ReadingProgress } from "@/components/blog/ReadingProgress";
+import { ShareButtons } from "@/components/blog/ShareButtons";
+import { TableOfContents } from "@/components/blog/TableOfContents";
+import { BLOG_POSTS, blogPostIsoDate, getBlogPost, type BlogPost } from "@/lib/blogPosts";
+import { getBlogContent } from "@/lib/blogContent";
+import { absoluteUrl } from "@/lib/seo";
 
-export async function generateStaticParams() {
-  return [
-    { slug: "what-is-aeo-for-manufacturing" },
-    { slug: "how-industrial-companies-rank-perplexity-chatgpt" },
-    { slug: "din-jis-standards-crosswalk-technical-seo" },
-    { slug: "death-of-industrial-pdf-spec-sheets" },
-    { slug: "hvac-commercial-refrigeration-aeo-playbook" },
-    { slug: "cad-step-schema-extraction-manufacturing" },
-  ];
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return BLOG_POSTS.map((post) => ({ slug: post.slug }));
+}
+
+function relatedPosts(post: BlogPost, count = 3): BlogPost[] {
+  const others = BLOG_POSTS.filter((p) => p.slug !== post.slug);
+  const sameCategory = others.filter((p) => p.category === post.category);
+  const rest = others.filter((p) => p.category !== post.category);
+  return [...sameCategory, ...rest].slice(0, count);
 }
 
 export default async function BlogPostPage({
@@ -19,13 +28,24 @@ export default async function BlogPostPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  const post = getBlogPost(slug);
+  const content = getBlogContent(slug);
+  if (!post || !content) notFound();
+
+  const canonicalUrl = absoluteUrl(`/blog/${post.slug}`);
+  const tocItems = [
+    ...content.sections.map((s) => ({ id: s.id, heading: s.heading })),
+    { id: "faq", heading: "Frequently asked questions" },
+  ];
+  const related = relatedPosts(post);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 font-humanist">
+      <ReadingProgress />
       <PublicNavbar />
 
       <main className="flex-1 py-16 px-4 sm:px-6">
-        <article className="max-w-4xl mx-auto space-y-10">
+        <div className="max-w-6xl mx-auto space-y-10">
           {/* Breadcrumbs */}
           <nav aria-label="Breadcrumb" className="text-xs font-mono text-slate-400">
             <ol className="flex items-center gap-2">
@@ -34,113 +54,199 @@ export default async function BlogPostPage({
                   Home
                 </Link>
               </li>
-              <li>/</li>
+              <li aria-hidden="true">/</li>
               <li>
                 <Link href="/blog" className="hover:text-slate-200">
                   Blog
                 </Link>
               </li>
-              <li>/</li>
-              <li className="text-cyan-400 font-bold truncate max-w-[200px] sm:max-w-none">
-                {slug}
+              <li aria-hidden="true">/</li>
+              <li aria-current="page" className="text-cyan-400 font-bold truncate max-w-[200px] sm:max-w-none">
+                {post.title}
               </li>
             </ol>
           </nav>
 
-          {/* Article Header */}
-          <header className="space-y-4 border-b border-slate-800 pb-8">
-            <span className="text-[11px] font-mono uppercase font-bold tracking-widest text-cyan-400 bg-cyan-950/60 border border-cyan-800/60 px-3 py-1 rounded-full">
-              Technical AEO Strategy
-            </span>
-            <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
-              What is Answer Engine Optimization (AEO) for Manufacturing?
-            </h1>
-            <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-slate-400 pt-2">
-              <span>Published: November 18, 2026</span>
-              <span>•</span>
-              <span>8 min read</span>
-              <span>•</span>
-              <span>Author: Industrial Search Systems Lab</span>
-            </div>
-          </header>
+          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-12">
+            <article className="min-w-0 space-y-10">
+              {/* Article Header */}
+              <header className="space-y-4 border-b border-slate-800 pb-8">
+                <span className="text-[11px] font-mono uppercase font-bold tracking-widest text-cyan-400 bg-cyan-950/60 border border-cyan-800/60 px-3 py-1 rounded-full">
+                  {post.category}
+                </span>
+                <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight">{post.title}</h1>
+                <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-slate-400 pt-2">
+                  <time dateTime={blogPostIsoDate(post)}>Published: {post.date}</time>
+                  <span aria-hidden="true">•</span>
+                  <span>{post.readTime}</span>
+                  <span aria-hidden="true">•</span>
+                  <span>Author: {post.author}</span>
+                </div>
+                <div className="pt-2">
+                  <ShareButtons url={canonicalUrl} title={post.title} />
+                </div>
+              </header>
 
-          {/* Article Content */}
-          <div className="prose prose-invert max-w-none text-slate-300 text-sm sm:text-base leading-relaxed space-y-6">
-            <p className="text-lg text-slate-200 font-medium leading-relaxed">
-              For over two decades, industrial digital marketing relied on a simple equation: publish product catalogs, optimize for high-volume keywords like &ldquo;centrifugal pump manufacturer&rdquo;, and generate PDF downloads. In 2026, this paradigm has broken down entirely.
-            </p>
-
-            <h2 className="text-xl sm:text-2xl font-bold text-white pt-4">
-              1. The Rise of Zero-Volume Industrial Search
-            </h2>
-            <p>
-              When a reliability engineer on an automotive assembly line faces unexpected bearing failure, they do not type generic keywords into Google. Instead, they prompt an AI engine like Perplexity, ChatGPT, or Google SGE with complex, multi-variable queries:
-            </p>
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 font-mono text-xs text-cyan-300">
-              &ldquo;Why is our 75kW chilled water screw compressor vibrating at 120Hz after synthetic POE oil retrofit, and which replacement mechanical seal resists 18 bar at -25°C?&rdquo;
-            </div>
-            <p>
-              Traditional search engines return 10 PDFs with generic brochures. Answer engines synthesize a direct answer—and cite the specific technical documentation that provides deterministic, verified failure mode tolerances.
-            </p>
-
-            <h2 className="text-xl sm:text-2xl font-bold text-white pt-4">
-              2. Why Traditional SEO Fails Industrial B2B
-            </h2>
-            <p>
-              Generic SEO SaaS tools evaluate content based on keyword density, reading level, and generic backlink profiles. This actively damages industrial content:
-            </p>
-            <ul className="list-disc pl-5 space-y-2 text-slate-400">
-              <li>
-                <strong className="text-white">Fluff Penalization:</strong> LLMs filter out marketing superlatives (&ldquo;industry-leading innovation&rdquo;) to extract raw technical data tables.
-              </li>
-              <li>
-                <strong className="text-white">Unstructured CAD Data:</strong> 3D geometry and dimensional tolerances trapped inside static CAD drawings are completely invisible to search crawlers.
-              </li>
-              <li>
-                <strong className="text-white">Lack of Entity Grounding:</strong> Without Schema.org <code className="text-cyan-400 font-mono">TechArticle</code> and <code className="text-cyan-400 font-mono">DefinedTermSet</code> graphs, search models cannot verify alloy equivalents (e.g. AISI 316L vs EN 1.4404).
-              </li>
-            </ul>
-
-            <h2 className="text-xl sm:text-2xl font-bold text-white pt-4">
-              3. The Three Pillars of ForgeFlow AEO Architecture
-            </h2>
-            <p>
-              To rank consistently as the primary citation in AI answer interfaces, industrial companies must implement three core capabilities:
-            </p>
-            <ol className="list-decimal pl-5 space-y-3 text-slate-300">
-              <li>
-                <strong className="text-white">Deterministic JSON-LD Graph Hub:</strong> Emitting deeply nested semantic graphs that connect part numbers directly to operating envelope limits, test standards (ISO 10816, ASME B16.34), and manufacturer identifiers.
-              </li>
-              <li>
-                <strong className="text-white">DIN / JIS Crosswalk Localization:</strong> Automatically cross-referencing German DIN, Japanese JIS, and US ASTM standards so European and Asian procurement bots cite your catalog.
-              </li>
-              <li>
-                <strong className="text-white">Closed-Loop Compliance Gating:</strong> Requiring chief engineering sign-off before syndication to guarantee zero AI hallucination on mission-critical tolerances.
-              </li>
-            </ol>
-
-            <div className="bg-gradient-to-r from-slate-900 to-cyan-950/40 border border-cyan-800/40 rounded-xl p-6 my-8 space-y-4">
-              <h3 className="text-lg font-bold text-white">Ready to Audit Your Catalog&apos;s AI Share of Voice?</h3>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                ForgeFlow connects directly with your CAD storage and CMS to generate verified AEO capsules that displace competitor PDFs.
+              <p className="text-lg text-slate-100 font-semibold leading-relaxed border-l-4 border-cyan-500 pl-4">
+                {content.intro}
               </p>
-              <div className="pt-2 flex flex-wrap gap-4">
-                <Link
-                  href="/demo"
-                  className="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs uppercase tracking-wider transition"
+
+              {/* Key takeaways */}
+              <aside
+                aria-labelledby="key-takeaways-heading"
+                className="bg-slate-900/70 border border-cyan-800/40 rounded-xl p-6 space-y-3"
+              >
+                <h2
+                  id="key-takeaways-heading"
+                  className="text-xs font-mono uppercase font-bold tracking-widest text-cyan-400"
                 >
-                  Book Live Architecture Demo &rarr;
-                </Link>
-                <Link
-                  href="/features"
-                  className="px-4 py-2.5 rounded-xl border border-slate-700 hover:bg-slate-800 text-slate-300 font-bold text-xs uppercase tracking-wider transition"
-                >
-                  Explore 23 Architecture Modules
-                </Link>
+                  Key takeaways
+                </h2>
+                <ul className="space-y-2 text-sm sm:text-base text-slate-200">
+                  {content.keyTakeaways.map((item) => (
+                    <li key={item} className="flex gap-3">
+                      <span aria-hidden="true" className="text-cyan-400 font-bold">
+                        &#10003;
+                      </span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
+
+              {/* Mobile table of contents */}
+              <details className="lg:hidden group bg-slate-900 border border-slate-800 rounded-xl">
+                <summary className="cursor-pointer list-none px-5 py-4 flex items-center justify-between text-sm font-bold text-white">
+                  <span>On this page</span>
+                  <span aria-hidden="true" className="text-cyan-400 transition-transform group-open:rotate-180">
+                    &#9662;
+                  </span>
+                </summary>
+                <nav aria-label="Table of contents" className="px-2 pb-4">
+                  <TableOfContents items={tocItems} />
+                </nav>
+              </details>
+
+              {/* Body */}
+              <div className="text-slate-300 text-sm sm:text-base leading-relaxed space-y-10">
+                {content.sections.map((section, index) => (
+                  <section key={section.id} aria-labelledby={section.id} className="space-y-4">
+                    <h2 id={section.id} className="scroll-mt-24 text-xl sm:text-2xl font-bold text-white">
+                      <span className="text-cyan-500 font-mono mr-2">{index + 1}.</span>
+                      {section.heading}
+                    </h2>
+                    {section.paragraphs.map((paragraph) => (
+                      <p key={paragraph.slice(0, 48)}>{paragraph}</p>
+                    ))}
+                    {section.bullets && section.bullets.length > 0 && (
+                      <ul className="list-disc pl-5 space-y-2 text-slate-400 marker:text-cyan-500">
+                        {section.bullets.map((bullet) => (
+                          <li key={bullet}>{bullet}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {section.callout && (
+                      <div className="bg-slate-900 border border-slate-800 border-l-4 border-l-cyan-500 rounded-xl p-4 text-sm text-cyan-100">
+                        {section.callout}
+                      </div>
+                    )}
+                  </section>
+                ))}
+
+                {/* FAQ */}
+                <section aria-labelledby="faq" className="space-y-4">
+                  <h2 id="faq" className="scroll-mt-24 text-xl sm:text-2xl font-bold text-white">
+                    Frequently asked questions
+                  </h2>
+                  <div className="space-y-3">
+                    {content.faq.map((item) => (
+                      <details
+                        key={item.q}
+                        className="group bg-slate-900 border border-slate-800 rounded-xl open:border-cyan-800/60"
+                      >
+                        <summary className="cursor-pointer list-none px-5 py-4 flex items-start justify-between gap-4 font-semibold text-white">
+                          <span>{item.q}</span>
+                          <span
+                            aria-hidden="true"
+                            className="text-cyan-400 font-mono transition-transform group-open:rotate-45"
+                          >
+                            +
+                          </span>
+                        </summary>
+                        <p className="px-5 pb-5 text-slate-300">{item.a}</p>
+                      </details>
+                    ))}
+                  </div>
+                </section>
               </div>
-            </div>
+
+              <div className="border-t border-slate-800 pt-6">
+                <ShareButtons url={canonicalUrl} title={post.title} />
+              </div>
+
+              {/* CTA */}
+              <div className="bg-gradient-to-r from-slate-900 to-cyan-950/40 border border-cyan-800/40 rounded-xl p-6 space-y-4">
+                <h2 className="text-lg font-bold text-white">How visible is your catalog to AI answer engines?</h2>
+                <p className="text-sm text-slate-300 leading-relaxed">
+                  Get a free audit of how your product pages, structured data and spec content perform in search
+                  and AI answers, or book a walkthrough of the ForgeFlow platform with our team.
+                </p>
+                <div className="pt-2 flex flex-wrap gap-4">
+                  <Link
+                    href="/audit"
+                    className="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs uppercase tracking-wider transition"
+                  >
+                    Get a Free AEO Audit &rarr;
+                  </Link>
+                  <Link
+                    href="/demo"
+                    className="px-4 py-2.5 rounded-xl border border-slate-700 hover:bg-slate-800 text-slate-300 font-bold text-xs uppercase tracking-wider transition"
+                  >
+                    Book a Live Demo
+                  </Link>
+                </div>
+              </div>
+            </article>
+
+            {/* Desktop sticky table of contents */}
+            <aside className="hidden lg:block">
+              <nav aria-label="Table of contents" className="sticky top-24 space-y-3">
+                <p className="text-[11px] font-mono uppercase font-bold tracking-widest text-slate-500 px-3">
+                  On this page
+                </p>
+                <TableOfContents items={tocItems} />
+              </nav>
+            </aside>
           </div>
-        </article>
+
+          {/* Related articles */}
+          {related.length > 0 && (
+            <section aria-labelledby="related-heading" className="border-t border-slate-800 pt-10 space-y-6">
+              <h2 id="related-heading" className="text-xl sm:text-2xl font-bold text-white">
+                Related articles
+              </h2>
+              <ul className="grid gap-6 md:grid-cols-3">
+                {related.map((rp) => (
+                  <li key={rp.slug}>
+                    <Link
+                      href={`/blog/${rp.slug}`}
+                      className="group block h-full bg-slate-900 border border-slate-800 hover:border-cyan-800/60 rounded-xl p-5 space-y-3 transition"
+                    >
+                      <span className="text-[10px] font-mono uppercase font-bold tracking-widest text-cyan-400">
+                        {rp.category}
+                      </span>
+                      <h3 className="font-bold text-white group-hover:text-cyan-300 transition">{rp.title}</h3>
+                      <p className="text-xs text-slate-400 leading-relaxed line-clamp-3">{rp.excerpt}</p>
+                      <p className="text-[11px] font-mono text-slate-500">
+                        {rp.date} • {rp.readTime}
+                      </p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       </main>
 
       <PublicFooter />

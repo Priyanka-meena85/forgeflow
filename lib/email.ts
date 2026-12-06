@@ -20,6 +20,25 @@ interface EmailResult {
   error?: string;
 }
 
+/** Escape user-controlled values before interpolating into email HTML (prevents HTML/link injection). */
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Preview links (which embed one-time tokens) may only be returned to the browser in local
+ * development without an email provider. Returning them in production let anyone request a
+ * password-reset link for any email address and take over the account.
+ */
+function previewAllowed(): boolean {
+  return process.env.NODE_ENV !== "production" && !process.env.RESEND_API_KEY?.trim();
+}
+
 function getAppUrl(): string {
   return (
     process.env.NEXT_PUBLIC_APP_URL ||
@@ -51,7 +70,7 @@ async function sendEmail({ to, subject, html, text }: SendEmailParams): Promise<
       if (!response.ok) {
         const errText = await response.text();
         console.error("[Email Engine] Resend delivery failed:", response.status, errText);
-        return { success: false, error: `Resend HTTP error ${response.status}: ${errText}` };
+        return { success: false, error: `Resend HTTP error ${response.status}` };
       }
 
       const data = (await response.json()) as { id?: string };
@@ -60,6 +79,12 @@ async function sendEmail({ to, subject, html, text }: SendEmailParams): Promise<
       console.error("[Email Engine] Transport exception:", err);
       return { success: false, error: err instanceof Error ? err.message : "Transport failure" };
     }
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    // Never write message bodies (which contain one-time tokens) to production logs.
+    console.error("[Email Engine] RESEND_API_KEY is not configured; email to recipient was not sent.");
+    return { success: false, error: "Email delivery is not configured." };
   }
 
   // Development Fallback: output formatted preview to terminal
@@ -98,7 +123,7 @@ export async function sendVerificationEmail({
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${subject}</title>
+  <title>${escapeHtml(subject)}</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 40px 20px; color: #1e293b;">
   <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 36px 32px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
@@ -110,19 +135,19 @@ export async function sendVerificationEmail({
     <h1 style="font-size: 20px; font-weight: 700; color: #0f172a; margin-top: 0; margin-bottom: 16px;">Verify your work email</h1>
     
     <p style="font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 24px;">
-      Hello ${recipientName},<br>
+      Hello ${escapeHtml(recipientName)},<br>
       Please confirm that this email address belongs to you to activate your closed-loop industrial SEO workspace.
     </p>
 
     <div style="text-align: center; margin: 32px 0;">
-      <a href="${verifyUrl}" style="background-color: #0284c7; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; display: inline-block;">
+      <a href="${escapeHtml(verifyUrl)}" style="background-color: #0284c7; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; display: inline-block;">
         Verify Email Address →
       </a>
     </div>
 
     <p style="font-size: 12px; line-height: 1.5; color: #64748b; margin-top: 28px;">
       If the button above does not work, copy and paste this link into your browser:<br>
-      <a href="${verifyUrl}" style="color: #0284c7; word-break: break-all;">${verifyUrl}</a>
+      <a href="${escapeHtml(verifyUrl)}" style="color: #0284c7; word-break: break-all;">${escapeHtml(verifyUrl)}</a>
     </p>
 
     <p style="font-size: 12px; color: #94a3b8; border-top: 1px solid #f1f5f9; padding-top: 20px; margin-top: 32px; margin-bottom: 0;">
@@ -146,7 +171,7 @@ If you did not sign up for ForgeFlow, you can safely ignore this email.
   `.trim();
 
   const res = await sendEmail({ to, subject, html, text });
-  return { ...res, previewUrl: verifyUrl };
+  return { ...res, previewUrl: previewAllowed() ? verifyUrl : undefined };
 }
 
 /**
@@ -173,7 +198,7 @@ export async function sendPasswordResetEmail({
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${subject}</title>
+  <title>${escapeHtml(subject)}</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 40px 20px; color: #1e293b;">
   <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 36px 32px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
@@ -185,19 +210,19 @@ export async function sendPasswordResetEmail({
     <h1 style="font-size: 20px; font-weight: 700; color: #0f172a; margin-top: 0; margin-bottom: 16px;">Password Reset Request</h1>
     
     <p style="font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 24px;">
-      Hello ${recipientName},<br>
+      Hello ${escapeHtml(recipientName)},<br>
       We received a request to reset the password for your ForgeFlow enterprise account. Click the button below to choose a new password.
     </p>
 
     <div style="text-align: center; margin: 32px 0;">
-      <a href="${resetUrl}" style="background-color: #0f172a; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; display: inline-block;">
+      <a href="${escapeHtml(resetUrl)}" style="background-color: #0f172a; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; display: inline-block;">
         Reset Account Password →
       </a>
     </div>
 
     <p style="font-size: 12px; line-height: 1.5; color: #64748b; margin-top: 28px;">
       Direct reset link:<br>
-      <a href="${resetUrl}" style="color: #0284c7; word-break: break-all;">${resetUrl}</a>
+      <a href="${escapeHtml(resetUrl)}" style="color: #0284c7; word-break: break-all;">${escapeHtml(resetUrl)}</a>
     </p>
 
     <p style="font-size: 12px; color: #94a3b8; border-top: 1px solid #f1f5f9; padding-top: 20px; margin-top: 32px; margin-bottom: 0;">
@@ -222,7 +247,7 @@ If you did not make this request, no action is needed.
   `.trim();
 
   const res = await sendEmail({ to, subject, html, text });
-  return { ...res, previewUrl: resetUrl };
+  return { ...res, previewUrl: previewAllowed() ? resetUrl : undefined };
 }
 
 /**
@@ -253,7 +278,7 @@ export async function sendInvitationEmail({
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${subject}</title>
+  <title>${escapeHtml(subject)}</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 40px 20px; color: #1e293b;">
   <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 36px 32px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
@@ -262,10 +287,10 @@ export async function sendInvitationEmail({
       <span style="font-size: 11px; font-family: monospace; color: #64748b; margin-left: 8px; text-transform: uppercase;">Team Workspace</span>
     </div>
 
-    <h1 style="font-size: 20px; font-weight: 700; color: #0f172a; margin-top: 0; margin-bottom: 16px;">You've been invited to join ${organizationName}</h1>
+    <h1 style="font-size: 20px; font-weight: 700; color: #0f172a; margin-top: 0; margin-bottom: 16px;">You've been invited to join ${escapeHtml(organizationName)}</h1>
     
     <p style="font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 20px;">
-      ${inviterText} has invited you to collaborate on the <strong>${organizationName}</strong> team workspace on ForgeFlow as a <strong>${role}</strong>.
+      ${escapeHtml(inviterText)} has invited you to collaborate on the <strong>${escapeHtml(organizationName)}</strong> team workspace on ForgeFlow as a <strong>${escapeHtml(role)}</strong>.
     </p>
 
     <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 14px 16px; margin-bottom: 28px; font-size: 13px; color: #166534;">
@@ -273,14 +298,14 @@ export async function sendInvitationEmail({
     </div>
 
     <div style="text-align: center; margin: 32px 0;">
-      <a href="${inviteUrl}" style="background-color: #059669; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; display: inline-block;">
+      <a href="${escapeHtml(inviteUrl)}" style="background-color: #059669; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; display: inline-block;">
         Accept Invitation & Join Workspace →
       </a>
     </div>
 
     <p style="font-size: 12px; line-height: 1.5; color: #64748b; margin-top: 28px;">
       Direct invitation link:<br>
-      <a href="${inviteUrl}" style="color: #0284c7; word-break: break-all;">${inviteUrl}</a>
+      <a href="${escapeHtml(inviteUrl)}" style="color: #0284c7; word-break: break-all;">${escapeHtml(inviteUrl)}</a>
     </p>
 
     <p style="font-size: 12px; color: #94a3b8; border-top: 1px solid #f1f5f9; padding-top: 20px; margin-top: 32px; margin-bottom: 0;">
@@ -303,7 +328,7 @@ This invitation link will expire in 7 days.
   `.trim();
 
   const res = await sendEmail({ to, subject, html, text });
-  return { ...res, previewUrl: inviteUrl };
+  return { ...res, previewUrl: previewAllowed() ? inviteUrl : undefined };
 }
 
 /**
@@ -334,7 +359,7 @@ export async function sendReviewPendingAlert({
 <html>
 <head>
   <meta charset="utf-8">
-  <title>${subject}</title>
+  <title>${escapeHtml(subject)}</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #f8fafc; margin: 0; padding: 40px 20px; color: #1e293b;">
   <div style="max-width: 580px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
@@ -346,19 +371,19 @@ export async function sendReviewPendingAlert({
     <h2 style="font-size: 18px; font-weight: 700; color: #0f172a; margin-top: 0;">New Technical Slice Awaiting Verification</h2>
     
     <p style="font-size: 14px; line-height: 1.6; color: #475569;">
-      Hello ${name},<br>
+      Hello ${escapeHtml(name)},<br>
       A new zero-volume programmatic technical article has passed automated quality gates and is pending your human engineering verification.
     </p>
 
     <div style="background-color: #f1f5f9; border-left: 4px solid #0284c7; padding: 14px 16px; margin: 20px 0; border-radius: 0 8px 8px 0;">
-      <div style="font-size: 13px; font-weight: 700; color: #0f172a;">${draftTitle}</div>
+      <div style="font-size: 13px; font-weight: 700; color: #0f172a;">${escapeHtml(draftTitle)}</div>
       <div style="font-size: 11px; font-family: monospace; color: #64748b; margin-top: 4px;">
-        Target: ${equipment || "Industrial Asset"} &bull; Vertical: ${vertical || "General Engineering"}
+        Target: ${escapeHtml(equipment || "Industrial Asset")} &bull; Vertical: ${escapeHtml(vertical || "General Engineering")}
       </div>
     </div>
 
     <div style="text-align: center; margin: 28px 0;">
-      <a href="${reviewUrl}" style="background-color: #0284c7; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; display: inline-block;">
+      <a href="${escapeHtml(reviewUrl)}" style="background-color: #0284c7; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; display: inline-block;">
         Review Operating Limits &amp; Sign Off →
       </a>
     </div>
@@ -424,11 +449,11 @@ export async function sendReviewDecisionAlert({
       ${isApproved ? "Engineering Sign-Off Complete" : "Revisions Requested by Application Engineer"}
     </h2>
     <p style="font-size: 14px; line-height: 1.6; color: #475569;">
-      <strong>${reviewerName}</strong> has marked <em>"${draftTitle}"</em> as <strong>${status}</strong>.
+      <strong>${escapeHtml(reviewerName)}</strong> has marked <em>"${escapeHtml(draftTitle)}"</em> as <strong>${escapeHtml(status)}</strong>.
     </p>
-    ${reviewerNotes ? `<div style="background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 8px; font-size: 13px; color: #334155; margin: 16px 0;"><strong>Engineer Notes:</strong><br>${reviewerNotes}</div>` : ""}
+    ${reviewerNotes ? `<div style="background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 8px; font-size: 13px; color: #334155; margin: 16px 0;"><strong>Engineer Notes:</strong><br>${escapeHtml(reviewerNotes)}</div>` : ""}
     <div style="margin-top: 24px;">
-      <a href="${draftUrl}" style="background-color: ${isApproved ? "#15803d" : "#0284c7"}; color: #ffffff; text-decoration: none; padding: 10px 24px; border-radius: 8px; font-size: 13px; font-weight: 600; display: inline-block;">
+      <a href="${escapeHtml(draftUrl)}" style="background-color: ${isApproved ? "#15803d" : "#0284c7"}; color: #ffffff; text-decoration: none; padding: 10px 24px; border-radius: 8px; font-size: 13px; font-weight: 600; display: inline-block;">
         ${isApproved ? "View Approved Draft →" : "Edit Tolerances in QA Studio →"}
       </a>
     </div>
@@ -473,10 +498,10 @@ export async function sendPublishedAlert({
   <div style="max-width: 580px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px;">
     <h2 style="font-size: 18px; font-weight: 700; color: #0284c7; margin-top: 0;">Technical Article Successfully Published</h2>
     <p style="font-size: 14px; line-height: 1.6; color: #475569;">
-      <em>"${draftTitle}"</em> has been dispatched and published to your <strong>${cmsType}</strong> instance with embedded TechArticle JSON-LD schema.
+      <em>"${escapeHtml(draftTitle)}"</em> has been dispatched and published to your <strong>${escapeHtml(cmsType)}</strong> instance with embedded TechArticle JSON-LD schema.
     </p>
     <div style="margin: 24px 0;">
-      <a href="${publishedUrl}" style="background-color: #0284c7; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 600; display: inline-block;">
+      <a href="${escapeHtml(publishedUrl)}" style="background-color: #0284c7; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 600; display: inline-block;">
         View Live Article on CMS →
       </a>
     </div>
@@ -518,12 +543,12 @@ export async function sendDemoRequestNotification({
   <div style="max-width: 580px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px;">
     <h2 style="font-size: 18px; font-weight: 700; color: #0284c7; margin-top: 0;">New Industrial Demo Request</h2>
     <table style="width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.8;">
-      <tr><td style="color: #64748b; width: 140px;">Contact Name:</td><td><strong>${name}</strong></td></tr>
-      <tr><td style="color: #64748b;">Work Email:</td><td><a href="mailto:${email}" style="color: #0284c7;">${email}</a></td></tr>
-      <tr><td style="color: #64748b;">Company:</td><td><strong>${company}</strong></td></tr>
-      <tr><td style="color: #64748b;">Company Size:</td><td>${companySize || "Not specified"}</td></tr>
-      <tr><td style="color: #64748b;">Industry Vertical:</td><td><span style="background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 4px; font-weight: 600;">${industry || "General"}</span></td></tr>
-      <tr><td style="color: #64748b;">Technical Scope:</td><td>${useCase || "Standard AEO catalog evaluation"}</td></tr>
+      <tr><td style="color: #64748b; width: 140px;">Contact Name:</td><td><strong>${escapeHtml(name)}</strong></td></tr>
+      <tr><td style="color: #64748b;">Work Email:</td><td><a href="mailto:${escapeHtml(email)}" style="color: #0284c7;">${escapeHtml(email)}</a></td></tr>
+      <tr><td style="color: #64748b;">Company:</td><td><strong>${escapeHtml(company)}</strong></td></tr>
+      <tr><td style="color: #64748b;">Company Size:</td><td>${escapeHtml(companySize || "Not specified")}</td></tr>
+      <tr><td style="color: #64748b;">Industry Vertical:</td><td><span style="background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 4px; font-weight: 600;">${escapeHtml(industry || "General")}</span></td></tr>
+      <tr><td style="color: #64748b;">Technical Scope:</td><td>${escapeHtml(useCase || "Standard AEO catalog evaluation")}</td></tr>
     </table>
   </div>
 </body>
@@ -542,7 +567,7 @@ export async function sendDemoRequestNotification({
   <div style="max-width: 580px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px;">
     <h2 style="font-size: 18px; font-weight: 700; color: #0284c7; margin-top: 0;">Demo Request Received</h2>
     <p style="font-size: 14px; line-height: 1.6; color: #475569;">
-      Hello ${name},<br><br>
+      Hello ${escapeHtml(name)},<br><br>
       Thank you for requesting an architecture session with ForgeFlow Systems. We have pre-loaded industrial search taxonomies for <strong>${industry || company}</strong>.
     </p>
     <p style="font-size: 14px; line-height: 1.6; color: #475569;">
@@ -582,10 +607,10 @@ export async function sendContactSalesNotification({
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; padding: 30px;">
   <div style="max-width: 580px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px;">
     <h2 style="font-size: 18px; color: #0284c7;">Enterprise Sales Inquiry</h2>
-    <p><strong>Name:</strong> ${name}</p>
-    <p><strong>Email:</strong> ${email}</p>
-    <p><strong>Company:</strong> ${company}</p>
-    <p><strong>Message:</strong> ${message || "N/A"}</p>
+    <p><strong>Name:</strong> ${escapeHtml(name)}</p>
+    <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+    <p><strong>Company:</strong> ${escapeHtml(company)}</p>
+    <p><strong>Message:</strong> ${escapeHtml(message || "N/A")}</p>
   </div>
 </body>
 </html>
@@ -623,7 +648,7 @@ export async function sendExecutiveWeeklyDigestEmail({
       Weekly Board Intelligence Digest
     </span>
     <h2 style="font-size: 20px; font-weight: 700; color: #ffffff; margin-top: 12px; margin-bottom: 4px;">
-      ${organizationName} — AEO Performance Report
+      ${escapeHtml(organizationName)} — AEO Performance Report
     </h2>
     <p style="font-size: 13px; color: #a1a1aa; margin-top: 0;">
       Synthesized across ChatGPT Search, Perplexity Pro, and Google SGE citations.
@@ -632,11 +657,11 @@ export async function sendExecutiveWeeklyDigestEmail({
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 24px 0;">
       <div style="background: #27272a; padding: 16px; border-radius: 8px;">
         <span style="font-size: 11px; color: #71717a; text-transform: uppercase; font-family: monospace;">AEO Health Score</span>
-        <div style="font-size: 28px; font-weight: 800; color: #34d399; margin-top: 4px;">${aeoScore}/100</div>
+        <div style="font-size: 28px; font-weight: 800; color: #34d399; margin-top: 4px;">${escapeHtml(aeoScore)}/100</div>
       </div>
       <div style="background: #27272a; padding: 16px; border-radius: 8px;">
         <span style="font-size: 11px; color: #71717a; text-transform: uppercase; font-family: monospace;">Influenced Pipeline</span>
-        <div style="font-size: 28px; font-weight: 800; color: #818cf8; margin-top: 4px;">${influencedRevenue}</div>
+        <div style="font-size: 28px; font-weight: 800; color: #818cf8; margin-top: 4px;">${escapeHtml(influencedRevenue)}</div>
       </div>
     </div>
 
@@ -645,7 +670,7 @@ export async function sendExecutiveWeeklyDigestEmail({
         Reverse-IP High Intent Manufacturing Accounts
       </h4>
       <ul style="margin: 0; padding-left: 20px; font-size: 13px; color: #e4e4e7; line-height: 1.6;">
-        ${topAccounts.map((acc) => `<li><strong>${acc}</strong></li>`).join("")}
+        ${topAccounts.map((acc) => `<li><strong>${escapeHtml(acc)}</strong></li>`).join("")}
       </ul>
     </div>
 

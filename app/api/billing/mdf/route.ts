@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, canManageBilling } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
 
 export interface MdfClaim {
@@ -39,6 +39,13 @@ const memoryMdfClaims: MdfClaim[] = [
   },
 ];
 
+// Claims submitted at runtime are kept per organization (never shared across tenants).
+const orgMdfClaims = new Map<string, MdfClaim[]>();
+
+function claimsForOrg(orgId: string): MdfClaim[] {
+  return [...(orgMdfClaims.get(orgId) || []), ...memoryMdfClaims];
+}
+
 export async function GET() {
   try {
     const session = await getSession();
@@ -46,20 +53,21 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const claims = claimsForOrg(session.user.organizationId);
     const availableMdfBudgetUsd = 45000;
-    const claimedMdfUsd = memoryMdfClaims.reduce((sum, c) => sum + c.claimAmountUsd, 0);
+    const claimedMdfUsd = claims.reduce((sum, c) => sum + c.claimAmountUsd, 0);
 
     return NextResponse.json({
       success: true,
       availableMdfBudgetUsd,
       claimedMdfUsd,
       remainingMdfUsd: availableMdfBudgetUsd - claimedMdfUsd,
-      claims: memoryMdfClaims,
+      claims,
       oemPolicy: "Zero-Out-Of-Pocket Dealer Co-Op Financing Guaranteed",
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[API Error] app/api/billing/mdf/route.ts:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -70,11 +78,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    if (!canManageBilling(session.user)) {
+      return NextResponse.json({ error: "Only Owners and Admins can submit MDF claims." }, { status: 403 });
+    }
+
+    const body = await req.json().catch(() => ({}));
     const { distributorName, oemSponsor, claimAmountUsd, poNumber } = body;
 
     if (!distributorName || !oemSponsor || !claimAmountUsd || !poNumber) {
       return NextResponse.json({ error: "Missing required MDF claim fields." }, { status: 400 });
+    }
+    const amount = Number(claimAmountUsd);
+    if (
+      typeof distributorName !== "string" || distributorName.length > 200 ||
+      typeof oemSponsor !== "string" || oemSponsor.length > 200 ||
+      typeof poNumber !== "string" || poNumber.length > 100 ||
+      !Number.isFinite(amount) || amount <= 0 || amount > 1_000_000
+    ) {
+      return NextResponse.json({ error: "Invalid MDF claim fields." }, { status: 400 });
     }
 
     const newClaim: MdfClaim = {
@@ -89,9 +110,11 @@ export async function POST(req: NextRequest) {
       submittedDate: new Date().toISOString().split("T")[0] || "2026-03-01",
     };
 
-    memoryMdfClaims.unshift(newClaim);
-
     const orgId = session.user.organizationId || "seed-org-industrial";
+    const existing = orgMdfClaims.get(orgId) || [];
+    existing.unshift(newClaim);
+    orgMdfClaims.set(orgId, existing.slice(0, 500));
+
     await recordAuditLog({
       organizationId: orgId,
       userId: session.user.id,
@@ -109,7 +132,7 @@ export async function POST(req: NextRequest) {
       claim: newClaim,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[API Error] app/api/billing/mdf/route.ts:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

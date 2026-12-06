@@ -46,8 +46,8 @@ export async function GET() {
       monitors: automatedCitationMonitors,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[API Error] app/api/aeo/autopilot/route.ts:", err);
+    return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }
 
@@ -61,6 +61,9 @@ export async function POST(req: NextRequest) {
     const orgId = session.user.organizationId || "seed-org-industrial";
     const body = await req.json().catch(() => ({}));
     const { query = "3-A sanitary standard elastomer seal swelling caustic wash", action = "auto_remediate" } = body;
+    if (typeof query !== "string" || query.length > 500 || typeof action !== "string" || action.length > 64) {
+      return NextResponse.json({ error: "Invalid query or action." }, { status: 400 });
+    }
 
     const schemaPatch = {
       "@context": "https://schema.org",
@@ -102,7 +105,7 @@ export async function POST(req: NextRequest) {
       timestamp: new Date().toISOString(),
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[API Error] app/api/aeo/autopilot/route.ts:", err);
+    return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

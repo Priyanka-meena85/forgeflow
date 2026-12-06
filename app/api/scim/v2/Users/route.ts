@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { recordAuditLog } from "@/lib/audit";
 import { UserRole } from "@prisma/client";
 import { hashPassword } from "@/lib/auth";
+import { randomBytes } from "node:crypto";
+import { authenticateScim, scimError } from "../_auth";
 
 function formatScimUser(user: { id: string; email: string; name: string | null; role: string; createdAt: Date; updatedAt: Date }) {
   const parts = (user.name || "Application Engineer").split(" ");
@@ -32,7 +34,7 @@ function formatScimUser(user: { id: string; email: string; name: string | null; 
         primary: true,
       },
     ],
-    active: true,
+    active: !(user as { deactivatedAt?: Date | null }).deactivatedAt,
     meta: {
       resourceType: "User",
       created: user.createdAt.toISOString(),
@@ -44,22 +46,26 @@ function formatScimUser(user: { id: string; email: string; name: string | null; 
 
 export async function GET(req: NextRequest) {
   try {
-    const authHeader = req.headers.get("authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
-      return NextResponse.json(
-        { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "401", detail: "Valid SCIM Bearer token required." },
-        { status: 401, headers: { "Content-Type": "application/scim+json" } },
-      );
-    }
+    const auth = await authenticateScim(req);
+    if (!auth.ok) return auth.response;
+    const organizationId = auth.organizationId;
 
     const { searchParams } = new URL(req.url);
     const filter = searchParams.get("filter");
 
-    const users = await db.user.findMany();
+    if (filter && filter.length > 300) {
+      return scimError(400, "Filter too long.");
+    }
+
+    // Tenant isolation: only users belonging to the token's organization.
+    // Soft-deleted (SCIM DELETE) users are hidden from the directory.
+    const users = (await db.user.findMany({ where: { organizationId } })).filter(
+      (u) => !(u as { deletedAt?: Date | null }).deletedAt,
+    );
     let filteredUsers = users;
 
     if (filter) {
-      const match = filter.match(/userName eq "([^"]+)"/i);
+      const match = filter.match(/userName eq "([^"]{1,254})"/i);
       if (match && match[1]) {
         const queryEmail = match[1].toLowerCase();
         filteredUsers = users.filter((u) => u.email.toLowerCase() === queryEmail);
@@ -78,39 +84,63 @@ export async function GET(req: NextRequest) {
       headers: { "Content-Type": "application/scim+json; charset=utf-8" },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json(
-      { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "500", detail: message },
-      { status: 500, headers: { "Content-Type": "application/scim+json" } },
-    );
+    console.error("[scim] Users failed:", err);
+    return scimError(500, "Internal server error");
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get("authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
-      return NextResponse.json(
-        { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "401", detail: "Valid SCIM Bearer token required." },
-        { status: 401, headers: { "Content-Type": "application/scim+json" } },
-      );
+    const auth = await authenticateScim(req);
+    if (!auth.ok) return auth.response;
+    const organizationId = auth.organizationId;
+
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return scimError(400, "Invalid SCIM payload.");
     }
+    const rawEmail = body.userName || body.emails?.[0]?.value;
+    const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
 
-    const body = await req.json();
-    const email = body.userName || body.emails?.[0]?.value;
-
-    if (!email || typeof email !== "string") {
+    if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
         { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "400", detail: "userName or email is required." },
         { status: 400, headers: { "Content-Type": "application/scim+json" } },
       );
     }
 
-    const name = body.name?.formatted || `${body.name?.givenName || ""} ${body.name?.familyName || ""}`.trim() || email.split("@")[0];
-    const passwordHash = await hashPassword(`ScimProvisioned_${Date.now()}!`);
+    const rawName = body.name?.formatted || `${body.name?.givenName || ""} ${body.name?.familyName || ""}`.trim() || email.split("@")[0];
+    const name = String(rawName).replace(/[<>]/g, "").slice(0, 120);
+    // Unguessable random password; SCIM users sign in via SSO / password reset.
+    const passwordHash = await hashPassword(randomBytes(32).toString("base64url"));
 
     // Check existing
     const existing = await db.user.findUnique({ where: { email } });
+    // Re-provisioning a user this tenant previously removed: restore instead of failing with 409.
+    if (
+      existing &&
+      existing.organizationId === organizationId &&
+      (existing as { deletedAt?: Date | null }).deletedAt
+    ) {
+      const restored = await db.user.update({
+        where: { id: existing.id },
+        data: { deletedAt: null, deactivatedAt: null, name, passwordHash },
+      });
+      await recordAuditLog({
+        organizationId,
+        userId: restored.id,
+        userRole: restored.role,
+        action: "SCIM_USER_REPROVISIONED",
+        resourceType: "DIRECTORY_SYNC",
+        resourceId: restored.id,
+        metadata: { email },
+        details: { summary: `Re-provisioned previously removed user ${email} via SCIM.` },
+      });
+      return NextResponse.json(formatScimUser(restored), {
+        status: 201,
+        headers: { "Content-Type": "application/scim+json; charset=utf-8" },
+      });
+    }
     if (existing) {
       return NextResponse.json(
         { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "409", detail: "User already exists in directory." },
@@ -120,16 +150,16 @@ export async function POST(req: NextRequest) {
 
     const newUser = await db.user.create({
       data: {
-        email: email.toLowerCase(),
+        email,
         name,
         passwordHash,
-        organizationId: "seed-org-industrial",
+        organizationId,
         role: UserRole.REVIEWER,
       },
     });
 
     await recordAuditLog({
-      organizationId: "seed-org-industrial",
+      organizationId,
       userId: newUser.id,
       userRole: "REVIEWER",
       action: "SCIM_USER_PROVISIONED",
@@ -144,10 +174,7 @@ export async function POST(req: NextRequest) {
       headers: { "Content-Type": "application/scim+json; charset=utf-8" },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json(
-      { schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"], status: "500", detail: message },
-      { status: 500, headers: { "Content-Type": "application/scim+json" } },
-    );
+    console.error("[scim] Users failed:", err);
+    return scimError(500, "Internal server error");
   }
 }

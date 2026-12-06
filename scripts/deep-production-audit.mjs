@@ -27,7 +27,7 @@ async function runAudit() {
     const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "admin@accudrive.io", password: "ForgeFlow2026!" }),
+      body: JSON.stringify({ email: process.env.TEST_EMAIL || "admin@accudrive.io", password: process.env.TEST_PASSWORD }),
     });
     const setCookie = loginRes.headers.get("set-cookie");
     if (setCookie) cookieHeader = setCookie.split(";")[0];

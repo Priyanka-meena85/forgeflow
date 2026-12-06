@@ -33,7 +33,8 @@ export async function checkDatabaseHealth(): Promise<DatabaseHealthStatus> {
     await db.user.findFirst({ select: { id: true } });
   } catch (err: unknown) {
     status = "DEGRADED";
-    advisories.push(`Database probe warning: ${err instanceof Error ? err.message : "Query latency elevated"}`);
+    console.error("[dbDiagnostics] probe failed:", err);
+    advisories.push("Database probe warning: health query failed (see server logs).");
   }
 
   const latencyMs = Date.now() - start;

@@ -3,6 +3,15 @@ import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { generatePrintableInvoiceHtml } from "@/lib/enterpriseInvoicing";
 
+function escapeHtml(value: string): string {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -14,11 +23,16 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    if (!id || typeof id !== "string" || id.length > 128) {
+      return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
+    }
+
     const inv = await db.invoiceRequest.findUnique({
       where: { id },
     });
 
-    if (!inv) {
+    // BOLA: invoices are only visible to members of the owning organization
+    if (!inv || inv.organizationId !== session.user.organizationId) {
       return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
     }
 
@@ -52,15 +66,33 @@ export async function GET(
     };
 
     if (format === "html") {
-      const html = generatePrintableInvoiceHtml(invoiceData);
+      // Escape user-supplied invoice fields before HTML rendering (stored XSS)
+      const html = generatePrintableInvoiceHtml({
+        ...invoiceData,
+        companyName: escapeHtml(invoiceData.companyName),
+        billingContactName: escapeHtml(invoiceData.billingContactName),
+        billingEmail: escapeHtml(invoiceData.billingEmail),
+        purchaseOrderNumber: escapeHtml(invoiceData.purchaseOrderNumber),
+        taxIdOrGst: escapeHtml(invoiceData.taxIdOrGst),
+        plan: escapeHtml(invoiceData.plan),
+        paymentTerms: escapeHtml(invoiceData.paymentTerms),
+        wireRemittanceInstructions: {
+          ...invoiceData.wireRemittanceInstructions,
+          reference: escapeHtml(invoiceData.wireRemittanceInstructions.reference),
+        },
+      });
       return new NextResponse(html, {
-        headers: { "Content-Type": "text/html; charset=utf-8" },
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+          "X-Content-Type-Options": "nosniff",
+        },
       });
     }
 
     return NextResponse.json({ success: true, invoice: invoiceData });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[Invoice API Error]:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

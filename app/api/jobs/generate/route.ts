@@ -58,8 +58,10 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("Queue generation error:", error);
-    const message = error instanceof Error ? error.message : "Failed to queue generation job.";
-    const status = message.includes("quota") ? 402 : 500;
-    return errorResponse(message, status);
+    const message = error instanceof Error ? error.message : "";
+    if (message.toLowerCase().includes("quota")) {
+      return errorResponse("Monthly page generation quota exceeded.", 402);
+    }
+    return errorResponse("Failed to queue generation job.", 500);
   }
 }

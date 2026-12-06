@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
-import { hashPassword } from "@/lib/auth";
+import { hashPassword, revokeAllSessions, validatePasswordStrength } from "@/lib/auth";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { db } from "@/lib/db";
 import { hashToken } from "@/lib/tokens";
 import { errorResponse } from "@/lib/http";
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    if (!(await checkRateLimit(`reset:${ip}`, 10, 15 * 60)).success) {
+      return errorResponse("Too many attempts. Please wait a few minutes and try again.", 429);
+    }
+
     const body: unknown = await request.json().catch(() => null);
     if (!body || typeof body !== "object") return errorResponse("Invalid request body.", 400);
 
@@ -13,9 +19,11 @@ export async function POST(request: Request) {
     if (typeof token !== "string" || !token.trim()) {
       return errorResponse("Reset token is required.", 400);
     }
-    if (typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 128) {
-      return errorResponse("New password must be between 8 and 128 characters.", 400);
+    if (typeof newPassword !== "string") {
+      return errorResponse("A new password is required.", 400);
     }
+    const strengthError = validatePasswordStrength(newPassword);
+    if (strengthError) return errorResponse(strengthError, 400);
 
     const tokenHash = hashToken(token.trim());
     const resetRecord = await db.passwordResetToken.findUnique({
@@ -36,14 +44,12 @@ export async function POST(request: Request) {
     // Update password
     const user = await db.user.update({
       where: { id: resetRecord.userId },
-      data: { passwordHash },
+      data: { passwordHash, passwordChangedAt: new Date() },
       include: { organization: true },
     });
 
     // Invalidate all existing sessions for this user (security standard)
-    await db.session.deleteMany({
-      where: { userId: user.id },
-    });
+    await revokeAllSessions(user.id);
 
     // Delete used reset token
     await db.passwordResetToken.delete({
@@ -68,7 +74,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Reset password error:", error);
     return errorResponse(
-      error instanceof Error ? error.message : "Failed to reset password. Please try again.",
+      "Failed to reset password. Please try again.",
       500,
     );
   }

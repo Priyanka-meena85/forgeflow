@@ -4,6 +4,21 @@ import { db } from "@/lib/db";
 import { errorResponse } from "@/lib/http";
 import { logAuditEvent } from "@/lib/audit";
 
+const LIMITS = { name: 120, jobTitle: 150, credentials: 300, url: 500, bio: 4000 } as const;
+
+function optionalHttpUrl(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === "") return null;
+  if (typeof value !== "string" || value.length > LIMITS.url) throw new Error("INVALID_URL");
+  try {
+    const u = new URL(value.trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("INVALID_URL");
+    return u.toString();
+  } catch {
+    throw new Error("INVALID_URL");
+  }
+}
+
 export async function GET() {
   try {
     const user = await getSessionUser();
@@ -55,6 +70,25 @@ export async function POST(request: Request) {
     if (typeof credentials !== "string" || !credentials.trim()) {
       return errorResponse("Engineering credentials or certifications required (e.g. PE, ASHRAE, CMRP).", 400);
     }
+    if (
+      name.length > LIMITS.name ||
+      jobTitle.length > LIMITS.jobTitle ||
+      credentials.length > LIMITS.credentials ||
+      (typeof bio === "string" && bio.length > LIMITS.bio)
+    ) {
+      return errorResponse("One or more reviewer fields exceed the maximum length.", 400);
+    }
+    if (yearsOfExperience !== undefined && (typeof yearsOfExperience !== "number" || !Number.isInteger(yearsOfExperience) || yearsOfExperience < 0 || yearsOfExperience > 80)) {
+      return errorResponse("yearsOfExperience must be an integer between 0 and 80.", 400);
+    }
+    let safeLinkedIn: string | null | undefined;
+    let safePhoto: string | null | undefined;
+    try {
+      safeLinkedIn = optionalHttpUrl(linkedInUrl);
+      safePhoto = optionalHttpUrl(photoUrl);
+    } catch {
+      return errorResponse("linkedInUrl and photoUrl must be valid http(s) URLs.", 400);
+    }
 
     const reviewer = await db.expertReviewer.create({
       data: {
@@ -63,8 +97,8 @@ export async function POST(request: Request) {
         jobTitle: jobTitle.trim(),
         credentials: credentials.trim(),
         yearsOfExperience: typeof yearsOfExperience === "number" ? yearsOfExperience : 5,
-        linkedInUrl: typeof linkedInUrl === "string" ? linkedInUrl.trim() : null,
-        photoUrl: typeof photoUrl === "string" ? photoUrl.trim() : null,
+        linkedInUrl: safeLinkedIn ?? null,
+        photoUrl: safePhoto ?? null,
         bio: typeof bio === "string" ? bio.trim() : null,
       },
     });

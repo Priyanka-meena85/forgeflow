@@ -1,34 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
-import { createHash, randomBytes } from "crypto";
+import { getSession, isOrgAdmin } from "@/lib/auth";
+import { assertSafeUrl } from "@/lib/ssrf";
 import { recordAuditLog } from "@/lib/audit";
-
-interface ApiKeyRecord {
-  id: string;
-  name: string;
-  maskedKey: string;
-  keyHash: string;
-  scopes: string[];
-  lastUsedAt: string | null;
-  createdAt: string;
-}
-
-const memoryApiKeys = new Map<string, ApiKeyRecord[]>([
-  [
-    "seed-org-industrial",
-    [
-      {
-        id: "key_live_01",
-        name: "ERP Stamping Press Sync (SAP S/4HANA)",
-        maskedKey: "ff_live_48f7••••••••••••92a1",
-        keyHash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        scopes: ["read:drafts", "write:publish", "read:aeo"],
-        lastUsedAt: "18 minutes ago",
-        createdAt: "2026-03-01T10:00:00Z",
-      },
-    ],
-  ],
-]);
+import { AVAILABLE_API_SCOPES as AVAILABLE_SCOPES, createApiKey, listApiKeys, revokeApiKey } from "@/lib/apiKeys";
 
 export async function GET() {
   try {
@@ -38,16 +12,16 @@ export async function GET() {
     }
 
     const orgId = session.user.organizationId || "seed-org-industrial";
-    const keys = memoryApiKeys.get(orgId) || [];
+    const keys = await listApiKeys(orgId);
 
     return NextResponse.json({
       success: true,
-      keys: keys.map(({ keyHash: _, ...k }) => k),
-      availableScopes: ["read:drafts", "write:drafts", "write:publish", "read:aeo", "read:intent"],
+      keys,
+      availableScopes: AVAILABLE_SCOPES,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/developer/keys] Request failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -58,14 +32,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    if (!isOrgAdmin(session.user.role)) {
+      return NextResponse.json({ error: "Only Owners and Admins can manage developer API keys." }, { status: 403 });
+    }
+
     const orgId = session.user.organizationId || "seed-org-industrial";
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
     const { name, scopes, action, webhookUrl } = body;
 
     // Webhook simulation test
     if (action === "test_webhook") {
-      if (!webhookUrl || typeof webhookUrl !== "string" || !webhookUrl.startsWith("http")) {
+      if (!webhookUrl || typeof webhookUrl !== "string") {
         return NextResponse.json({ error: "Provide a valid HTTP/HTTPS webhook target URL." }, { status: 400 });
+      }
+      try {
+        await assertSafeUrl(webhookUrl);
+      } catch {
+        return NextResponse.json({ error: "Provide a valid public HTTP/HTTPS webhook target URL." }, { status: 400 });
       }
 
       await recordAuditLog({
@@ -93,27 +79,22 @@ export async function POST(req: NextRequest) {
     }
 
     // Key creation
-    if (!name || typeof name !== "string") {
+    if (!name || typeof name !== "string" || !name.trim() || name.length > 100) {
       return NextResponse.json({ error: "API Key description name is required." }, { status: 400 });
     }
+    if (
+      scopes !== undefined &&
+      (!Array.isArray(scopes) || scopes.some((s: unknown) => typeof s !== "string" || !AVAILABLE_SCOPES.includes(s)))
+    ) {
+      return NextResponse.json({ error: "Invalid API key scopes." }, { status: 400 });
+    }
 
-    const rawToken = `ff_live_${randomBytes(24).toString("hex")}`;
-    const maskedKey = `${rawToken.slice(0, 11)}••••••••••••${rawToken.slice(-4)}`;
-    const keyHash = createHash("sha256").update(rawToken).digest("hex");
-
-    const newKeyRecord: ApiKeyRecord = {
-      id: `key_${Date.now()}`,
+    // Only the SHA-256 hash is persisted; the plaintext key is returned once below.
+    const { rawKey: rawToken, record: newKeyRecord } = await createApiKey({
+      organizationId: orgId,
       name: name.trim(),
-      maskedKey,
-      keyHash,
-      scopes: Array.isArray(scopes) && scopes.length > 0 ? scopes : ["read:drafts"],
-      lastUsedAt: "Never",
-      createdAt: new Date().toISOString(),
-    };
-
-    const current = memoryApiKeys.get(orgId) || [];
-    current.unshift(newKeyRecord);
-    memoryApiKeys.set(orgId, current);
+      scopes: Array.isArray(scopes) && scopes.length > 0 ? Array.from(new Set<string>(scopes)) : ["read:drafts"],
+    });
 
     await recordAuditLog({
       organizationId: orgId,
@@ -138,8 +119,8 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/developer/keys] Request failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -150,15 +131,19 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    if (!isOrgAdmin(session.user.role)) {
+      return NextResponse.json({ error: "Only Owners and Admins can revoke developer API keys." }, { status: 403 });
+    }
+
     const orgId = session.user.organizationId || "seed-org-industrial";
     const { searchParams } = new URL(req.url);
     const keyId = searchParams.get("id");
 
-    if (!keyId) return NextResponse.json({ error: "API Key ID required" }, { status: 400 });
+    if (!keyId || keyId.length > 100) return NextResponse.json({ error: "API Key ID required" }, { status: 400 });
 
-    const current = memoryApiKeys.get(orgId) || [];
-    const filtered = current.filter((k) => k.id !== keyId);
-    memoryApiKeys.set(orgId, filtered);
+    if (!(await revokeApiKey(orgId, keyId))) {
+      return NextResponse.json({ error: "API key not found." }, { status: 404 });
+    }
 
     await recordAuditLog({
       organizationId: orgId,
@@ -173,7 +158,7 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json({ success: true, message: "API key permanently revoked." });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/developer/keys] Request failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

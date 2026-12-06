@@ -6,6 +6,7 @@ import { PublicFooter } from "@/components/PublicFooter";
 export const metadata: Metadata = {
   title: "404 — Page Not Found | ForgeFlow",
   description: "The page you are looking for could not be found.",
+  robots: { index: false, follow: true },
 };
 
 export default function NotFound() {

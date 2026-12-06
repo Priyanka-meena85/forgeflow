@@ -12,6 +12,7 @@ export type TabKey =
   | "STEP CAD Extractor"
   | "Standards Localization"
   | "Enterprise SSO"
+  | "Account Security"
   | "Buyer Intent"
   | "Distributor Co-Marketing"
   | "Developer API"

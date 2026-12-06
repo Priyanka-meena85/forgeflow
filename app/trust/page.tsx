@@ -1,11 +1,14 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
+import { buildMetadata } from "@/lib/seo";
 import { PublicNavbar } from "@/components/PublicNavbar";
 import { PublicFooter } from "@/components/PublicFooter";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: "Trust Center & Security Architecture | ForgeFlow",
-  description: "Enterprise security architecture, SOC 2 Type II compliance, ISO 27001 data protection, and ITAR zero-retention CAD policies.",
-};
+  description:
+    "Enterprise security architecture, SOC 2 Type II compliance, ISO 27001 data protection and ITAR zero-retention CAD policies.",
+  path: "/trust",
+});
 
 export default function TrustCenterPage() {
   return (

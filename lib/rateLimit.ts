@@ -1,3 +1,5 @@
+import { redisGet, redisIncr, redisSet } from "@/lib/redis";
+
 interface RateLimitResult {
   success: boolean;
   limit: number;
@@ -108,3 +110,21 @@ export const RATE_LIMITS = {
   AI_GENERATION: { limit: 20, windowSeconds: 3600 }, // 20 requests per hour
   STANDARD_API: { limit: 120, windowSeconds: 60 }, // 120 requests per minute
 };
+
+// -----------------------------------------------------------------------------
+// Failure counters (account lockout). Unlike checkRateLimit(), successful attempts don't count.
+// -----------------------------------------------------------------------------
+
+export async function getFailureCount(key: string): Promise<number> {
+  const raw = await redisGet(`fail:${key}`);
+  const n = raw ? Number.parseInt(raw, 10) : 0;
+  return Number.isFinite(n) ? n : 0;
+}
+
+export async function recordFailure(key: string, windowSeconds: number): Promise<number> {
+  return redisIncr(`fail:${key}`, windowSeconds);
+}
+
+export async function clearFailures(key: string): Promise<void> {
+  await redisSet(`fail:${key}`, "0", 1);
+}

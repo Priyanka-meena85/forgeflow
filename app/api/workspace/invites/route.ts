@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { UserRole } from "@prisma/client";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, canManageTeam } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { sendInvitationEmail } from "@/lib/email";
 import { generateSecureToken } from "@/lib/tokens";
 import { errorResponse } from "@/lib/http";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 export async function POST(request: Request) {
   try {
@@ -12,15 +13,19 @@ export async function POST(request: Request) {
     if (!user) return errorResponse("Sign in to invite members.", 401);
 
     // Only OWNER or ADMIN can invite
-    if (user.role !== UserRole.OWNER && user.role !== UserRole.ADMIN) {
+    if (!canManageTeam(user)) {
       return errorResponse("Only workspace owners and administrators can invite team members.", 403);
     }
+
+    // Prevent invitation-email spam from a single workspace.
+    const rl = await checkRateLimit(`workspace-invite:${user.organizationId}`, 30, 3600);
+    if (!rl.success) return errorResponse("Invitation limit reached. Please try again later.", 429);
 
     const body: unknown = await request.json().catch(() => null);
     if (!body || typeof body !== "object") return errorResponse("Invalid request body.", 400);
 
     const { email, role } = body as Record<string, unknown>;
-    if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return errorResponse("Please provide a valid work email address.", 400);
     }
 
@@ -97,9 +102,6 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("Create invite error:", error);
-    return errorResponse(
-      error instanceof Error ? error.message : "Failed to send invitation.",
-      500,
-    );
+    return errorResponse("Failed to send invitation.", 500);
   }
 }

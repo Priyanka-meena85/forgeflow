@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { DraftStatus } from "@prisma/client";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, canApproveSpec } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { serializeDraft } from "@/lib/drafts";
 import { errorResponse } from "@/lib/http";
@@ -12,6 +12,8 @@ export async function POST(
   try {
     const user = await getSessionUser();
     if (!user) return errorResponse("Sign in to auto-patch drafts.", 401);
+    // Auto-patch marks the draft APPROVED, so it requires reviewer/admin rights.
+    if (!canApproveSpec(user)) return errorResponse("Access denied. Only reviewers or administrators can auto-approve drafts.", 403);
 
     const { id } = await params;
     const draft = await db.draft.findFirst({

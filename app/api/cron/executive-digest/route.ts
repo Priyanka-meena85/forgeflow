@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { dispatchWeeklyExecutiveDigest } from "@/lib/executiveDigestEngine";
 import { db } from "@/lib/db";
 
@@ -6,11 +8,18 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const authHeader = req.headers.get("authorization");
-    const cronSecret = process.env.CRON_SECRET;
+    const rl = await checkRateLimit(`cron-digest:${getClientIp(req)}`, 10, 60);
+    if (!rl.success) {
+      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    }
 
-    // Secure cron endpoint against unauthorized triggering
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    const authHeader = req.headers.get("authorization") || "";
+    const cronSecret = process.env.CRON_SECRET?.trim();
+
+    // Secure cron endpoint against unauthorized triggering (fail closed when no secret is configured)
+    const expected = Buffer.from(`Bearer ${cronSecret || ""}`);
+    const provided = Buffer.from(authHeader);
+    if (!cronSecret || expected.length !== provided.length || !timingSafeEqual(expected, provided)) {
       return NextResponse.json({ error: "Unauthorized cron execution" }, { status: 401 });
     }
 
@@ -59,7 +68,7 @@ export async function GET(req: NextRequest) {
       result,
     });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Executive digest dispatch failed";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("[api/cron/executive-digest] Request failed:", err);
+    return NextResponse.json({ error: "Executive digest dispatch failed" }, { status: 500 });
   }
 }

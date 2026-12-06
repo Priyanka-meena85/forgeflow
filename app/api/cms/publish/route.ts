@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, canPublishDraft } from "@/lib/auth";
+import { safeFetch, assertSafeUrl } from "@/lib/ssrf";
 import { db } from "@/lib/db";
 import { decryptSecret } from "@/lib/cryptoVault";
 import { markPublished, addSitemapEntry } from "@/lib/publishScheduler";
@@ -23,14 +24,55 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = (await req.json()) as PublishRequestPayload;
+    if (!canPublishDraft(session.user)) {
+      return NextResponse.json({ error: "Only Owners and Admins can publish content." }, { status: 403 });
+    }
+
+    const body = (await req.json().catch(() => null)) as PublishRequestPayload | null;
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
     const { target, endpointUrl, credentials, title, slug, contentHtml, summary, schemaJson, draftId } = body;
 
-    if (!endpointUrl || !title || !slug) {
+    if (
+      typeof endpointUrl !== "string" || !endpointUrl ||
+      typeof title !== "string" || !title || title.length > 500 ||
+      typeof slug !== "string" || !slug || slug.length > 300
+    ) {
       return NextResponse.json(
         { error: "endpointUrl, title, and slug are required parameters." },
         { status: 400 }
       );
+    }
+    if (!["WORDPRESS", "WEBFLOW", "SHOPIFY", "WEBHOOK"].includes(target)) {
+      return NextResponse.json({ error: "Invalid publish target." }, { status: 400 });
+    }
+    if (
+      (contentHtml !== undefined && (typeof contentHtml !== "string" || contentHtml.length > 2_000_000)) ||
+      (summary !== undefined && (typeof summary !== "string" || summary.length > 5000)) ||
+      (schemaJson !== undefined && (typeof schemaJson !== "string" || schemaJson.length > 200_000)) ||
+      (credentials !== undefined && (typeof credentials !== "string" || credentials.length > 8192)) ||
+      (draftId !== undefined && (typeof draftId !== "string" || draftId.length > 100))
+    ) {
+      return NextResponse.json({ error: "Invalid publish payload." }, { status: 400 });
+    }
+    if (!/^\/?[a-zA-Z0-9._/-]+$/.test(slug)) {
+      return NextResponse.json({ error: "Slug may only contain letters, numbers, dashes, underscores and slashes." }, { status: 400 });
+    }
+    try {
+      await assertSafeUrl(endpointUrl);
+    } catch {
+      return NextResponse.json({ error: "endpointUrl must be a public http(s) URL." }, { status: 400 });
+    }
+
+    // BOLA: the draft (if any) must belong to the caller's organization.
+    if (draftId) {
+      const draft = await db.draft.findFirst({
+        where: { id: draftId, organizationId: session.user.organizationId },
+      });
+      if (!draft) {
+        return NextResponse.json({ error: "Draft not found." }, { status: 404 });
+      }
     }
 
     const decryptedKey = credentials ? decryptSecret(credentials) : "";
@@ -45,7 +87,7 @@ export async function POST(req: NextRequest) {
           ? `Basic ${Buffer.from(decryptedKey).toString("base64")}`
           : `Bearer ${decryptedKey}`;
 
-        const wpResponse = await fetch(endpointUrl, {
+        const wpResponse = await safeFetch(endpointUrl, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -70,7 +112,7 @@ export async function POST(req: NextRequest) {
           publishedUrl = `${endpointUrl.replace(/\/wp-json.*$/, "")}${cleanSlug}`;
         }
       } else if (target === "WEBFLOW") {
-        const wfResponse = await fetch(endpointUrl, {
+        const wfResponse = await safeFetch(endpointUrl, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -91,7 +133,7 @@ export async function POST(req: NextRequest) {
         publishedUrl = `${endpointUrl.split("/v2/")[0]}${cleanSlug}`;
       } else {
         // Webhook / Shopify
-        const hookResponse = await fetch(endpointUrl, {
+        const hookResponse = await safeFetch(endpointUrl, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -151,7 +193,7 @@ export async function POST(req: NextRequest) {
       timestamp: new Date().toISOString(),
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[CMS Publisher Engine] Publish failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { serializeDraft } from "@/lib/drafts";
 import { errorResponse } from "@/lib/http";
 import { logAuditEvent } from "@/lib/audit";
+import { safeFetch } from "@/lib/ssrf";
 
 export async function POST(
   request: Request,
@@ -63,7 +64,11 @@ export async function POST(
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)/g, "");
-    const publishedUrl = cmsDispatchResult?.publishedUrl || (typeof targetUrl === "string" && targetUrl.trim() ? targetUrl.trim() : `${appUrl}/articles/${slug}`);
+    const safeTargetUrl =
+      typeof targetUrl === "string" && /^https?:\/\//i.test(targetUrl.trim()) && targetUrl.trim().length <= 2048
+        ? targetUrl.trim()
+        : null;
+    const publishedUrl = cmsDispatchResult?.publishedUrl || safeTargetUrl || `${appUrl}/articles/${slug}`;
 
     // Optional: Dispatch to real CMS Webhook (Zapier, Make, Webflow, WordPress REST API)
     let webhookStatus: string | null = null;
@@ -71,7 +76,7 @@ export async function POST(
       try {
         const sections = JSON.parse(draft.sectionsJson);
         const faqs = JSON.parse(draft.faqsJson);
-        const whRes = await fetch(webhookUrl, {
+        const whRes = await safeFetch(webhookUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-ForgeFlow-Event": "draft.published" },
           body: JSON.stringify({
@@ -90,7 +95,8 @@ export async function POST(
         });
         webhookStatus = `Webhook dispatched: HTTP ${whRes.status}`;
       } catch (whErr) {
-        webhookStatus = `Webhook error: ${whErr instanceof Error ? whErr.message : "Dispatch failed"}`;
+        console.warn("Publish webhook dispatch failed:", whErr);
+        webhookStatus = "Webhook error: Dispatch failed";
       }
     }
 

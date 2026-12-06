@@ -83,8 +83,8 @@ export async function GET() {
       benchmarks: memoryBenchmarks,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[API Error] app/api/aeo/share-of-voice/route.ts:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -95,8 +95,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { keyword } = body;
+    const body = await req.json().catch(() => ({}));
+    const keyword = typeof body?.keyword === "string" ? body.keyword.trim().slice(0, 300) : undefined;
 
     const orgId = session.user.organizationId || "seed-org-industrial";
     await recordAuditLog({
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest) {
       message: "Audited 3 search engine citation capsules. AccuDrive citation dominance re-verified at 64.3%.",
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[API Error] app/api/aeo/share-of-voice/route.ts:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

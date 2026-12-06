@@ -3,6 +3,30 @@ import { getSession } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
 import { generateGlobalCrosswalk, type SpecificationCrosswalkInput } from "@/lib/standardsCrosswalk";
 
+const MAX_TEXT = 200;
+
+function optText(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim().slice(0, MAX_TEXT) : undefined;
+}
+
+function optNumber(value: unknown, min: number, max: number): number | undefined {
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+  return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
+}
+
+function sanitizeCrosswalkInput(raw: Record<string, unknown>): SpecificationCrosswalkInput {
+  return {
+    title: optText(raw.title),
+    material: optText(raw.material),
+    pressurePsi: optNumber(raw.pressurePsi, 0, 1_000_000),
+    temperatureF: optNumber(raw.temperatureF, -500, 10_000),
+    clearanceIn: optNumber(raw.clearanceIn, 0, 1_000),
+    torqueFtLb: optNumber(raw.torqueFtLb, 0, 1_000_000),
+    equipment: optText(raw.equipment),
+    standard: optText(raw.standard),
+  };
+}
+
 export async function GET(req: NextRequest) {
   try {
     const session = await getSession();
@@ -11,14 +35,15 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const title = searchParams.get("title") || undefined;
-    const material = searchParams.get("material") || "AISI 4140";
-    const pressurePsi = Number(searchParams.get("pressurePsi")) || 3000;
-    const temperatureF = Number(searchParams.get("temperatureF")) || 180;
-    const clearanceIn = Number(searchParams.get("clearanceIn")) || 0.0005;
-    const torqueFtLb = Number(searchParams.get("torqueFtLb")) || 65;
-    const equipment = searchParams.get("equipment") || undefined;
-    const standard = searchParams.get("standard") || undefined;
+    const q = sanitizeCrosswalkInput(Object.fromEntries(searchParams.entries()));
+    const title = q.title;
+    const material = q.material || "AISI 4140";
+    const pressurePsi = q.pressurePsi || 3000;
+    const temperatureF = q.temperatureF || 180;
+    const clearanceIn = q.clearanceIn || 0.0005;
+    const torqueFtLb = q.torqueFtLb || 65;
+    const equipment = q.equipment;
+    const standard = q.standard;
 
     const slices = generateGlobalCrosswalk({
       title,
@@ -39,8 +64,8 @@ export async function GET(req: NextRequest) {
       generatedAt: new Date().toISOString(),
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[tools/localize-standard] failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -51,7 +76,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body: SpecificationCrosswalkInput = await req.json();
+    const rawBody: unknown = await req.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+      return NextResponse.json({ error: "Invalid specification payload." }, { status: 400 });
+    }
+    const body = sanitizeCrosswalkInput(rawBody as Record<string, unknown>);
     const slices = generateGlobalCrosswalk(body);
 
     const orgId = session.user.organizationId || "seed-org-industrial";
@@ -80,7 +109,7 @@ export async function POST(req: NextRequest) {
       message: `Generated DIN EN and JIS G localized engineering specifications with multi-lingual Schema.org.`,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[tools/localize-standard] failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

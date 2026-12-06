@@ -23,12 +23,10 @@ export async function POST(request: Request) {
     return errorResponse("Invalid Stripe signature.", 400);
   }
 
-  // 1. Strict 300-Second Replay Defense Window
-  const nowUnix = Math.floor(Date.now() / 1000);
-  if (Math.abs(nowUnix - event.created) > 300) {
-    console.warn(`[Stripe Webhook] Replay window exceeded. Event timestamp: ${event.created}, current: ${nowUnix}`);
-    return errorResponse("Webhook replay threshold exceeded (300s window).", 400);
-  }
+  // 1. Replay defense: constructEvent() already rejects signatures whose timestamp is older than
+  //    Stripe's 300s tolerance. We intentionally do NOT compare against event.created, because
+  //    Stripe legitimately retries the same event for up to 3 days (that check dropped payments).
+  //    Duplicate deliveries are handled by the idempotency record below.
 
   // 2. Serverless Durable Deduplication (PostgreSQL-backed Idempotency)
   try {
@@ -45,6 +43,7 @@ export async function POST(request: Request) {
   }
 
   // Process the webhook events
+  let eventOrganizationId: string | null = null;
   if (event.type === "checkout.session.completed") {
     const session = event.data.object;
     const organizationId = session.metadata?.organizationId ?? session.client_reference_id;
@@ -52,6 +51,7 @@ export async function POST(request: Request) {
     const config = getPlanConfig(plan);
 
     if (organizationId) {
+      eventOrganizationId = organizationId;
       await db.organization.update({
         where: { id: organizationId },
         data: {
@@ -80,6 +80,7 @@ export async function POST(request: Request) {
     const subscription = event.data.object;
     const organizationId = subscription.metadata?.organizationId;
     if (organizationId) {
+      eventOrganizationId = organizationId;
       const isDeleted = event.type === "customer.subscription.deleted";
       const isActive = !isDeleted && subscription.status === "active";
       const targetPlan = isActive ? (subscription.metadata?.plan ?? "pilot") : "free";
@@ -109,6 +110,7 @@ export async function POST(request: Request) {
     if (customerId) {
       const org = await db.organization.findUnique({ where: { stripeCustomerId: customerId } });
       if (org) {
+        eventOrganizationId = org.id;
         await db.organization.update({
           where: { id: org.id },
           data: { subscriptionStatus: "past_due" },
@@ -119,11 +121,12 @@ export async function POST(request: Request) {
 
   // 3. Mark event as processed in durable database
   try {
-    const org = await db.organization.findFirst({ select: { id: true } });
-    if (org) {
+    // Record against the tenant the event belongs to (previously this wrote into an arbitrary
+    // organization's audit log — a cross-tenant data leak).
+    if (eventOrganizationId) {
       await db.auditLog.create({
         data: {
-          organizationId: org.id,
+          organizationId: eventOrganizationId,
           action: `STRIPE_EVENT_PROCESSED:${event.id}`,
           resourceType: "STRIPE_WEBHOOK",
           resourceId: event.id,

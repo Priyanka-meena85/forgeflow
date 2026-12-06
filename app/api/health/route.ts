@@ -3,16 +3,20 @@ import { db } from "@/lib/db";
 import { getQueueMetrics } from "@/lib/queue";
 import { isRedisConfigured } from "@/lib/redis";
 import { getApmStatus } from "@/lib/apm";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { errorResponse } from "@/lib/http";
 
 const appStartTime = Date.now();
 
-export async function GET() {
+export async function GET(request: Request) {
+  const rl = await checkRateLimit(`health:${getClientIp(request)}`, 60, 60);
+  if (!rl.success) return errorResponse("Too many requests.", 429);
+
   const start = Date.now();
   let dbStatus = "ok";
-  let userCount = 0;
 
   try {
-    userCount = await db.user.count?.() ?? 1;
+    await db.user.count?.();
   } catch {
     dbStatus = "fallback_in_memory";
   }
@@ -26,7 +30,6 @@ export async function GET() {
     database: {
       status: dbStatus,
       latencyMs,
-      activeUsers: userCount,
       pgBouncerPooling: "transaction",
     },
     distributedQueue: {

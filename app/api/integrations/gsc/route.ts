@@ -100,8 +100,8 @@ export async function GET(req: NextRequest) {
       driftAlerts: mockDriftAlerts,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("integrations/gsc error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -113,10 +113,10 @@ export async function POST(req: NextRequest) {
     }
 
     const orgId = session.user.organizationId || "seed-org-industrial";
-    const body = await req.json();
-    const { action, alertId } = body;
+    const body = await req.json().catch(() => ({}));
+    const { action, alertId } = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
 
-    if (action === "RESOLVE_DRIFT" && alertId) {
+    if (action === "RESOLVE_DRIFT" && typeof alertId === "string" && alertId.length > 0 && alertId.length <= 64) {
       mockDriftAlerts = mockDriftAlerts.map((a) =>
         a.id === alertId ? { ...a, isResolved: true } : a
       );
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "Invalid action." }, { status: 400 });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("integrations/gsc error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

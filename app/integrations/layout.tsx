@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
+import { buildMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "CMS & System Integrations | ForgeFlow — WordPress, Webflow, Shopify & More",
-  description: "1-Click direct publishing to WordPress VIP REST API, Webflow Collection API v2, Shopify B2B/Hydrogen, Contentful webhooks, SAP ERP, and Developer REST API. Zero-latency deterministic content syndication for industrial OEMs.",
-  openGraph: {
-    title: "ForgeFlow Integrations Hub — CMS & Enterprise System Connectors",
-    description: "Connect ForgeFlow to your existing CMS and enterprise stack. WordPress VIP, Webflow, Shopify B2B, Contentful, SAP ERP, REST API, and Slack review bot.",
-    type: "website",
-  },
-};
+export const metadata: Metadata = buildMetadata({
+  title: "CMS & System Integrations | ForgeFlow — WordPress, Webflow, Shopify",
+  description: "1-click publishing to WordPress, Webflow, Shopify B2B and Contentful, plus SAP ERP sync and a developer REST API for industrial OEM content.",
+  path: "/integrations",
+});
 
 export default function IntegrationsLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>;

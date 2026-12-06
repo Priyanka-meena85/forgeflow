@@ -45,6 +45,7 @@ export const navItems: NavItem[] = [
   { label: "ERP Stock Router", iconClass: "css-icon-box", badge: "Live ERP" },
   { label: "Workspace & Rules", iconClass: "css-icon-gear" },
   { label: "Billing & Quotas", iconClass: "css-icon-card" },
+  { label: "Account Security", iconClass: "css-icon-shield", badge: "2FA" },
 ];
 
 export const ADMIN_ONLY_TABS: TabKey[] = [
@@ -119,6 +120,7 @@ export const navSections: NavSection[] = [
       { label: "OEM MDF Billing", iconClass: "css-icon-card", adminOnly: true },
       { label: "White-Label Mode", iconClass: "css-icon-gear", badge: "Agency", adminOnly: true },
       { label: "Usage & Quotas", iconClass: "css-icon-card", badge: "Meter" },
+      { label: "Account Security", iconClass: "css-icon-shield", badge: "2FA" },
       { label: "Workspace & Rules", iconClass: "css-icon-gear", adminOnly: true },
       { label: "Billing & Quotas", iconClass: "css-icon-card", adminOnly: true },
     ],

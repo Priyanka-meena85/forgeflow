@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
+import { buildMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: "Pricing & Plans | ForgeFlow — Industrial AEO & SEO Content Engine",
   description: "Transparent pricing for industrial manufacturers. Industrial Pilot from $199/mo, Growth OEM $479/mo, Enterprise Global $1,199/mo. ROI calculator included. 14-day free pilot.",
-  openGraph: {
-    title: "ForgeFlow Pricing — Industrial AEO Content Engine Plans",
-    description: "Deterministic AEO & SEO content plans built for OEM equipment manufacturers. Monthly/annual billing with 20% savings.",
-    type: "website",
-  },
-};
+  path: "/pricing",
+});
 
 export default function PricingLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>;

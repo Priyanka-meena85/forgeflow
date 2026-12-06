@@ -1,10 +1,13 @@
 "use client";
 
+import { safeJson } from "@/lib/safeJson";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { PublicNavbar } from "@/components/PublicNavbar";
 import { PublicFooter } from "@/components/PublicFooter";
+
+const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://forgeflow.ai").replace(/\/+$/, "");
 
 export type AuthUser = {
   id: string;
@@ -74,13 +77,36 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
   // Sample Article Modal State
   const [sampleArticleModalOpen, setSampleArticleModalOpen] = useState(false);
 
-  // Industry Footprint Calculator State (Transparent Inputs & Formula)
+  // Industry Footprint Calculator State (Realistic Defaults & Range Output)
   const [calcPages, setCalcPages] = useState(30);
   const [calcSearches, setCalcSearches] = useState(25);
-  const [calcCtr, setCalcCtr] = useState(20);
-  const [calcLeadConv, setCalcLeadConv] = useState(3.5);
+  const [calcCtr, setCalcCtr] = useState(10); // P0 Fix: Realistic 10% default
+  const [calcLeadConv, setCalcLeadConv] = useState(2.0); // P0 Fix: Realistic 2.0% default
   const [calcCloseRate, setCalcCloseRate] = useState(15);
   const [calcAvgDeal, setCalcAvgDeal] = useState(45000);
+  const [calcDomainAuthority, setCalcDomainAuthority] = useState<"new" | "growing" | "established">("growing");
+
+  // Pilot Application Modal State (P0 Conversion Fix)
+  const [pilotModalOpen, setPilotModalOpen] = useState(false);
+  const [pilotName, setPilotName] = useState("");
+  const [pilotEmail, setPilotEmail] = useState("");
+  const [pilotCompany, setPilotCompany] = useState("");
+  const [pilotWebsite, setPilotWebsite] = useState("");
+  const [pilotSector, setPilotSector] = useState("HVAC & Commercial Refrigeration");
+  const [pilotPagesNeeded, setPilotPagesNeeded] = useState("15–30 pages/month");
+  const [pilotSubmitted, setPilotSubmitted] = useState(false);
+  const [pilotSubmitting, setPilotSubmitting] = useState(false);
+  const [pilotError, setPilotError] = useState("");
+
+  // Estimate PDF / Summary Modal State (P1 Calculator Improvement)
+  const [estimateModalOpen, setEstimateModalOpen] = useState(false);
+  const [estimateEmail, setEstimateEmail] = useState("");
+  const [estimateCaptured, setEstimateCaptured] = useState(false);
+
+  // Review Studio Clickable Mock State (P2 QA Studio Preview)
+  const [reviewGateMismatchOpen, setReviewGateMismatchOpen] = useState(false);
+  const [reviewDemoPopupOpen, setReviewDemoPopupOpen] = useState(false);
+  const [reviewDemoAction, setReviewDemoAction] = useState<"approve" | "changes">("approve");
 
   // Legacy sliders for backward compatibility
   const [roiMachines, setRoiMachines] = useState(15);
@@ -324,18 +350,76 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
 
   const activeVertical = verticalShowcase[activeVerticalIndex];
 
-  // Industry Footprint Transparent Metrics
-  const annualImpressions = calcPages * calcSearches * 12;
+  // Industry Footprint Transparent Metrics with Domain Authority & Range Output
+  const daMultiplier = calcDomainAuthority === "new" ? 0.6 : calcDomainAuthority === "growing" ? 0.85 : 1.0;
+  const annualImpressions = Math.round(calcPages * calcSearches * 12 * daMultiplier);
   const annualClicks = Math.round(annualImpressions * (calcCtr / 100));
   const annualLeads = Math.round(annualClicks * (calcLeadConv / 100));
   const annualClosedDeals = Math.round(annualLeads * (calcCloseRate / 100));
-  const estimatedAnnualPipeline = annualClosedDeals * calcAvgDeal;
+  const expectedAnnualPipeline = annualClosedDeals * calcAvgDeal;
+  const estimatedAnnualPipeline = expectedAnnualPipeline; // Backward compatibility alias
+  const conservativePipeline = Math.round(expectedAnnualPipeline * 0.65);
+  const optimisticPipeline = Math.round(expectedAnnualPipeline * 1.4);
 
   // Legacy variables for backward compatibility
   const calculatedPages = calcPages;
   const calculatedSearchers = annualClicks;
   const calculatedInquiries = Math.round(annualLeads / 12);
   const calculatedCoverage = Math.min(99.6, +(85 + calcPages * 0.12).toFixed(1));
+
+  async function handlePilotSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setPilotSubmitting(true);
+    setPilotError("");
+    try {
+      const res = await fetch("/api/demo-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: pilotName,
+          email: pilotEmail,
+          company: pilotCompany,
+          companySize: pilotPagesNeeded,
+          industry: pilotSector,
+          useCase: `Pilot Application (Website: ${pilotWebsite || "N/A"}, Pages Needed: ${pilotPagesNeeded})`,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || "Could not submit pilot application. Please try again.");
+      }
+      setPilotSubmitted(true);
+    } catch (err: unknown) {
+      setPilotError(err instanceof Error ? err.message : "Submission failed.");
+    } finally {
+      setPilotSubmitting(false);
+    }
+  }
+
+  async function handleEstimateDownload(e: React.FormEvent) {
+    e.preventDefault();
+    if (estimateEmail.includes("@")) {
+      setEstimateCaptured(true);
+      // Lead telemetry capture
+      try {
+        void fetch("/api/demo-request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: "ROI Calculator Visitor",
+            email: estimateEmail,
+            company: "Industrial Manufacturer (Estimator)",
+            companySize: `${calcPages} pages`,
+            industry: "Industrial Manufacturing",
+            useCase: `Calculator PDF Download: ${calcPages} pages, Expected $${expectedAnnualPipeline.toLocaleString("en-US")}`,
+          }),
+        });
+      } catch {
+        // Continue to download
+      }
+      window.print();
+    }
+  }
 
   function openAuth(mode: "login" | "register") {
     setAuthMode(mode);
@@ -367,7 +451,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
       clearTimeout(timeoutId);
 
       const text = await response.text();
-      let data: { user?: AuthUser; error?: string } = {};
+      let data: { user?: AuthUser; error?: string; mfaRequired?: boolean } = {};
       try {
         data = text ? (JSON.parse(text) as { user?: AuthUser; error?: string }) : {};
       } catch {
@@ -395,6 +479,11 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
         throw new Error("An account with this email already exists. Please verify your password to sign in.");
       }
 
+      if (data.mfaRequired) {
+        // Two-factor accounts finish signing in on the dedicated login page.
+        window.location.href = `/auth/login?email=${encodeURIComponent(email)}`;
+        return;
+      }
       if (!response.ok || !data.user) {
         throw new Error(data.error ?? "Authentication failed. Please verify your details.");
       }
@@ -446,20 +535,23 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSampleArticleModalOpen(true)}
+                <a
+                  href="#live-article-preview"
                   className="px-6 py-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold shadow-md shadow-sky-600/25 transition cursor-pointer flex items-center gap-2"
                 >
-                  <span>See a sample RTU compressor page</span>
-                  <span className="text-sky-200 text-base">↗</span>
-                </button>
+                  <span>See Live Article Example</span>
+                  <span className="text-sky-200 text-base">↓</span>
+                </a>
                 <button
                   type="button"
-                  onClick={() => openAuth("register")}
-                  className="px-5 py-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition shadow-2xs cursor-pointer flex items-center gap-2"
+                  onClick={() => {
+                    setPilotSubmitted(false);
+                    setPilotModalOpen(true);
+                  }}
+                  className="px-6 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-md shadow-emerald-600/25 transition cursor-pointer flex items-center gap-2"
                 >
-                  <span>Start a free pilot</span>
+                  <span>Apply for Pilot</span>
+                  <span className="text-emerald-200 text-base">&rarr;</span>
                 </button>
                 <button
                   type="button"
@@ -670,6 +762,9 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                   <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-800">
                     Industrial Pilot Teardown
                   </span>
+                  <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                    Sample
+                  </span>
                 </div>
                 <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-sky-50 text-sky-800 border border-sky-200">
                   HVAC Commercial RTU
@@ -689,8 +784,11 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                   <span className="text-emerald-700 font-bold">ASHRAE 90.1 Specs</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                  <span className="text-slate-400 block text-[10px]">AI Search Rank</span>
-                  <span className="text-sky-700 font-bold">#1 Perplexity Source</span>
+                  <span className="text-slate-400 block text-[10px] flex items-center justify-between">
+                    <span>AEO Architecture</span>
+                    <span className="text-[9px] text-amber-700 font-bold">Illustrative</span>
+                  </span>
+                  <span className="text-sky-700 font-bold">Built to be Citable by Perplexity</span>
                 </div>
               </div>
               <div className="pt-2 flex items-center justify-between border-t border-slate-100 text-xs">
@@ -704,10 +802,13 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 </button>
                 <button
                   type="button"
-                  onClick={() => openAuth("register")}
-                  className="text-slate-500 hover:text-slate-800 font-medium cursor-pointer"
+                  onClick={() => {
+                    setPilotSubmitted(false);
+                    setPilotModalOpen(true);
+                  }}
+                  className="font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
                 >
-                  Join Pilot Cohort
+                  Apply for Pilot Cohort →
                 </button>
               </div>
             </div>
@@ -2598,24 +2699,13 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                     setBusy(true);
                     setError("");
                     try {
-                      const response = await fetch("/api/auth/login", {
+                      const response = await fetch("/api/auth/demo", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ email: "admin@accudrive.io", password: "ForgeFlow2026!" }),
+                        body: JSON.stringify({ persona: "admin" }),
                       });
                       const data = await response.json();
-                      if (!response.ok || !data.user) {
-                        const fallback = await fetch("/api/auth/login", {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ email: "priyankameena4656@gmail.com", password: "232RhEGqurSi8jM" }),
-                        });
-                        const fbData = await fallback.json();
-                        if (!fallback.ok || !fbData.user) throw new Error(fbData.error || "Login failed");
-                        setAuthModalOpen(false);
-                        onAuthenticated(fbData.user);
-                        return;
-                      }
+                      if (!response.ok || !data.user) throw new Error(data.error || "Login failed");
                       setAuthModalOpen(false);
                       onAuthenticated(data.user);
                     } catch (err: unknown) {
@@ -2639,10 +2729,10 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                         setBusy(true);
                         setError("");
                         try {
-                          const response = await fetch("/api/auth/login", {
+                          const response = await fetch("/api/auth/demo", {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ email: "marcus.vance@accudrive.io", password: "ForgeFlow2026!" }),
+                            body: JSON.stringify({ persona: "reviewer" }),
                           });
                           const data = await response.json();
                           if (!response.ok || !data.user) throw new Error(data.error || "Login failed");
@@ -2666,10 +2756,10 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                         setBusy(true);
                         setError("");
                         try {
-                          const response = await fetch("/api/auth/login", {
+                          const response = await fetch("/api/auth/demo", {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ email: "content.lead@accudrive.io", password: "ForgeFlow2026!" }),
+                            body: JSON.stringify({ persona: "author" }),
                           });
                           const data = await response.json();
                           if (!response.ok || !data.user) throw new Error(data.error || "Login failed");
@@ -2693,10 +2783,10 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                       setBusy(true);
                       setError("");
                       try {
-                        const response = await fetch("/api/auth/login", {
+                        const response = await fetch("/api/auth/demo", {
                           method: "POST",
                           headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ email: "admin@accudrive.io", password: "ForgeFlow2026!" }),
+                          body: JSON.stringify({ persona: "admin" }),
                         });
                         const data = await response.json();
                         if (!response.ok || !data.user) throw new Error(data.error || "Login failed");
@@ -2789,9 +2879,9 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                   </div>
                   {authMode === "register" ? (
                     <div className="mt-1 flex items-center justify-between text-[10.5px]">
-                      <span className={password.length >= 8 ? "text-emerald-700 font-medium flex items-center gap-1" : "text-slate-500"}>
-                        {password.length >= 8 && <span className="css-icon-check text-emerald-700"></span>}
-                        {password.length >= 8 ? "Minimum 8 characters met" : "Requires minimum 8 characters"}
+                      <span className={password.length >= 10 ? "text-emerald-700 font-medium flex items-center gap-1" : "text-slate-500"}>
+                        {password.length >= 10 && <span className="css-icon-check text-emerald-700"></span>}
+                        {password.length >= 10 ? "Minimum 10 characters met" : "Requires minimum 10 characters"}
                       </span>
                       <span className="font-mono text-slate-400">{password.length}/8+</span>
                     </div>
@@ -2807,7 +2897,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                       id="confirm-password"
                       type={showPassword ? "text" : "password"}
                       required
-                      minLength={8}
+                      minLength={10}
                       placeholder="••••••••••••"
                       value={confirmPassword}
                       onChange={(event) => setConfirmPassword(event.target.value)}
@@ -3148,13 +3238,13 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify([
+          __html: safeJson(JSON.stringify([
             {
               "@context": "https://schema.org",
               "@type": "Organization",
               name: "ForgeFlow",
-              url: "https://forgeflow.ai",
-              logo: "https://forgeflow.ai/logo.png",
+              url: SITE_URL,
+              logo: `${SITE_URL}/logo-icon.png`,
               description: "Deterministic B2B Industrial SEO & AEO Content Engine built for equipment manufacturers.",
               foundingDate: "2025",
             },
@@ -3226,7 +3316,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 },
               ],
             },
-          ]),
+          ])),
         }}
       />
 

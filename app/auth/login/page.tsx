@@ -1,15 +1,40 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+
+/** Only allow same-site relative redirects (prevents open-redirect phishing via ?from=). */
+function safeRedirectTarget(raw: string | null): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return "/dashboard";
+  return raw;
+}
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("");
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
+  const searchParams = useSearchParams();
+  const [email, setEmail] = useState(searchParams.get("email") ?? "");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
+  const [mfaStep, setMfaStep] = useState(false);
+  const [mfaCode, setMfaCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
+  const mfaInputRef = useRef<HTMLInputElement>(null);
+  const redirectTo = safeRedirectTarget(searchParams.get("from"));
+
+  useEffect(() => {
+    if (mfaStep) mfaInputRef.current?.focus();
+  }, [mfaStep]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -20,16 +45,22 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, ...(mfaStep ? { mfaCode } : {}) }),
       });
 
       const data = await res.json();
+      if (data.mfaRequired) {
+        if (mfaStep) setError(data.error || "Invalid authentication code.");
+        setMfaStep(true);
+        setMfaCode("");
+        return;
+      }
       if (!res.ok) {
         throw new Error(data.error || "Authentication failed. Please verify your credentials.");
       }
 
       // Successful login - redirect to dashboard console
-      router.push("/dashboard");
+      router.push(redirectTo);
       router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Authentication failed. Please check your credentials.");
@@ -62,12 +93,42 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <div className="p-3 rounded-lg bg-red-950/60 border border-red-800 text-red-200 text-xs">
+            <div role="alert" aria-live="assertive" className="p-3 rounded-lg bg-red-950/60 border border-red-800 text-red-200 text-xs">
               {error}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate={mfaStep}>
+            {mfaStep ? (
+              <div className="space-y-2">
+                <label htmlFor="login-mfa" className="block text-xs font-medium text-slate-300">
+                  Two-factor authentication code
+                </label>
+                <input
+                  ref={mfaInputRef}
+                  id="login-mfa"
+                  inputMode="text"
+                  autoComplete="one-time-code"
+                  required
+                  maxLength={11}
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value.trim())}
+                  placeholder="123456"
+                  className="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white text-center text-lg tracking-[0.5em] font-mono placeholder:text-slate-700 focus:outline-none focus:border-cyan-500 transition"
+                />
+                <p className="text-[11px] text-slate-500">
+                  Open your authenticator app and enter the 6-digit code — or one of your recovery codes.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => { setMfaStep(false); setMfaCode(""); setError(""); }}
+                  className="text-[11px] text-cyan-400 hover:underline cursor-pointer"
+                >
+                  ← Use a different account
+                </button>
+              </div>
+            ) : (
+            <>
             <div>
               <label htmlFor="login-email" className="block text-xs font-medium text-slate-300 mb-1">
                 Work Email
@@ -93,24 +154,41 @@ export default function LoginPage() {
                   Forgot Password?
                 </Link>
               </div>
+              <div className="relative">
               <input
                 id="login-password"
-                type="password"
+                type={showPassword ? "text" : "password"}
+                onKeyUp={(e) => setCapsLock(e.getModifierState("CapsLock"))}
                 required
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs placeholder:text-slate-600 focus:outline-none focus:border-cyan-500 transition"
+                className="w-full px-3.5 py-2.5 pr-16 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs placeholder:text-slate-600 focus:outline-none focus:border-cyan-500 transition"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                className="absolute inset-y-0 right-2 my-auto h-7 px-2 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white cursor-pointer"
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+              </div>
+              {capsLock && (
+                <p className="mt-1 text-[11px] text-amber-400" role="status">Caps Lock is on</p>
+              )}
             </div>
+            </>
+            )}
 
             <button
               type="submit"
               disabled={loading}
               className="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs uppercase tracking-wider transition shadow-lg shadow-cyan-500/20 disabled:opacity-60 cursor-pointer"
             >
-              {loading ? "Authenticating..." : "Sign In"}
+              {loading ? "Authenticating..." : mfaStep ? "Verify & Sign In" : "Sign In"}
             </button>
           </form>
 

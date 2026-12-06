@@ -77,8 +77,8 @@ export async function GET(req: NextRequest) {
       dataSupplier: "6sense / Bombora Industrial B2B Graph Verified",
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("intent/deanonymize error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -90,10 +90,10 @@ export async function POST(req: NextRequest) {
     }
 
     const orgId = session.user.organizationId || "seed-org-industrial";
-    const body = await req.json();
-    const { accountId } = body;
+    const body = await req.json().catch(() => ({}));
+    const { accountId } = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
 
-    const account = activeEnterpriseVisitors.find((a) => a.id === accountId);
+    const account = typeof accountId === "string" ? activeEnterpriseVisitors.find((a) => a.id === accountId) : undefined;
     if (!account) {
       return NextResponse.json({ error: "Intent account target not found." }, { status: 404 });
     }
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest) {
       recommendedTitle: account.recommendedDraftTitle,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("intent/deanonymize error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

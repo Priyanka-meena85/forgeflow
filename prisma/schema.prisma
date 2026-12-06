@@ -68,6 +68,7 @@ model Organization {
   cmsIntegrations       CmsIntegration[]
   aeoTrackerQueries     AeoTrackerQuery[]
   invoiceRequests       InvoiceRequest[]
+  apiKeys               ApiKey[]
 
   @@index([createdAt])
 }
@@ -80,6 +81,12 @@ model User {
   role                  UserRole              @default(OWNER)
   emailVerified         DateTime?
   image                 String?
+  mfaEnabled            Boolean               @default(false)
+  mfaSecret             String?               // AES-256-GCM encrypted TOTP secret
+  mfaRecoveryCodes      String?               // JSON array of SHA-256 hashed one-time codes
+  passwordChangedAt     DateTime?
+  deactivatedAt         DateTime?             // set by SCIM deprovisioning / admins; blocks sign-in
+  deletedAt             DateTime?             // SCIM DELETE (soft delete keeps authorship & audit history)
   organizationId        String
   organization          Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   sessions              Session[]
@@ -365,4 +372,19 @@ model InvoiceRequest {
   updatedAt           DateTime      @updatedAt
 
   @@index([organizationId, createdAt])
+}
+
+model ApiKey {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  prefix         String       // first chars of the key, for display only
+  keyHash        String       @unique // SHA-256 hex of the full key; plaintext is never stored
+  scopes         String       // JSON array of scope strings
+  lastUsedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
 }

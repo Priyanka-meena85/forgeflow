@@ -21,8 +21,8 @@ function AcceptInviteContent() {
       setErrorMessage("Missing invitation token.");
       return;
     }
-    if (password.length < 8) {
-      setErrorMessage("Password must be at least 8 characters.");
+    if (!password) {
+      setErrorMessage("Enter a password.");
       return;
     }
     if (password !== confirmPassword) {
@@ -129,18 +129,23 @@ function AcceptInviteContent() {
 
             <div>
               <label htmlFor="invite-password" className="block text-xs font-mono font-bold text-slate-700 uppercase mb-1">
-                Create Password
+                Password
               </label>
               <input
                 id="invite-password"
                 type="password"
                 required
-                minLength={8}
+                autoComplete="new-password"
+                aria-describedby="invite-password-hint"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
+                placeholder="Minimum 10 characters"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono shadow-2xs"
               />
+              <p id="invite-password-hint" className="mt-1 text-[11px] text-slate-500">
+                New to ForgeFlow? Create a password (10+ characters, letters plus a number or symbol).
+                Already have an account with this email? Enter your existing password.
+              </p>
             </div>
 
             <div>
@@ -151,7 +156,6 @@ function AcceptInviteContent() {
                 id="confirm-invite-password"
                 type="password"
                 required
-                minLength={8}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter password"

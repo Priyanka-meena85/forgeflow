@@ -85,8 +85,8 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[API Error] app/api/aeo/displace/route.ts:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -98,8 +98,8 @@ export async function POST(req: NextRequest) {
     }
 
     const orgId = session.user.organizationId || "seed-org-industrial";
-    const body = await req.json();
-    const { competitorId } = body;
+    const body = await req.json().catch(() => ({}));
+    const competitorId = typeof body?.competitorId === "string" ? body.competitorId : "";
 
     const target = defaultCompetitors.find((c) => c.id === competitorId);
     if (!target) {
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest) {
       strategy: target.recommendedCounterStrategy,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[API Error] app/api/aeo/displace/route.ts:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

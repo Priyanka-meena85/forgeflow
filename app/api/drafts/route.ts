@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { DraftStatus } from "@prisma/client";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, canApproveSpec, canPublishDraft } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { serializeDraft } from "@/lib/drafts";
 import { errorResponse } from "@/lib/http";
@@ -89,6 +89,9 @@ export async function POST(request: Request) {
       };
       const nextStatus = allowedActions[action.toLowerCase()];
       if (!nextStatus) return errorResponse("Choose approve, request_changes, reject, or publish.", 400);
+      if (nextStatus === DraftStatus.PUBLISHED ? !canPublishDraft(user) : !canApproveSpec(user)) {
+        return errorResponse("Access denied. Your role cannot perform this review action.", 403);
+      }
 
       const draft = await db.draft.findFirst({
         where: { id: draftId, organizationId: user.organizationId },
@@ -135,10 +138,10 @@ export async function POST(request: Request) {
         data: {
           organizationId: user.organizationId,
           userId: user.id,
-          action: `DRAFT_STAGE_${action.toUpperCase()}`,
+          action: `DRAFT_STAGE_${action.toLowerCase().toUpperCase()}`,
           resourceType: "Draft",
           resourceId: draft.id,
-          metadataJson: JSON.stringify({ nextStatus, comment }),
+          metadataJson: JSON.stringify({ nextStatus, comment: typeof comment === "string" ? comment.slice(0, 2000) : null }),
         },
       });
 
@@ -175,10 +178,15 @@ export async function POST(request: Request) {
     const schemaJson = JSON.stringify(schema && typeof schema === "object" ? schema : {});
     const qaScoresJson = qaScores && typeof qaScores === "object" ? JSON.stringify(qaScores) : null;
 
+    if (sectionsJson.length + faqsJson.length + schemaJson.length + (qaScoresJson?.length ?? 0) > 1_000_000) {
+      return errorResponse("Draft content is too large.", 413);
+    }
+
+    // New drafts may only start in an editable state; approval/publish go through review routes.
+    const creatableStatuses: DraftStatus[] = [DraftStatus.DRAFT, DraftStatus.IN_REVIEW];
+    const requestedStatus = typeof status === "string" ? (status.toUpperCase() as DraftStatus) : null;
     const draftStatus =
-      typeof status === "string" && status.toUpperCase() in DraftStatus
-        ? (status.toUpperCase() as DraftStatus)
-        : DraftStatus.IN_REVIEW;
+      requestedStatus && creatableStatuses.includes(requestedStatus) ? requestedStatus : DraftStatus.IN_REVIEW;
 
     const newDraft = await db.draft.create({
       data: {
@@ -198,7 +206,7 @@ export async function POST(request: Request) {
         specRiskScore: typeof specRiskScore === "number" ? specRiskScore : null,
         pipelineValueMin: typeof pipelineValueMin === "number" ? pipelineValueMin : null,
         pipelineValueMax: typeof pipelineValueMax === "number" ? pipelineValueMax : null,
-        searchVolume: typeof searchVolume === "string" ? searchVolume.trim() : null,
+        searchVolume: typeof searchVolume === "string" ? searchVolume.trim().slice(0, 40) : null,
       },
     });
 
@@ -217,9 +225,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ draft: serializeDraft(newDraft) }, { status: 201 });
   } catch (error) {
     console.error("Create draft error:", error);
-    return errorResponse(
-      error instanceof Error ? error.message : "Failed to create draft in database.",
-      500,
-    );
+    return errorResponse("Failed to create draft in database.", 500);
   }
 }

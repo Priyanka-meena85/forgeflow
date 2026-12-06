@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, canManageBilling } from "@/lib/auth";
+import { isValidEmail } from "@/lib/validation";
 import { db } from "@/lib/db";
 import { createEnterpriseInvoiceRequest } from "@/lib/enterpriseInvoicing";
 
@@ -34,8 +35,8 @@ export async function GET(req: NextRequest) {
       })),
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[API Error] app/api/billing/enterprise-invoice/route.ts:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -46,13 +47,31 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    if (!canManageBilling(session.user)) {
+      return NextResponse.json({ error: "Only Owners and Admins can request invoices." }, { status: 403 });
+    }
+
     const orgId = session.user.organizationId || "seed-org-industrial";
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
 
     const { companyName, billingContactName, billingEmail, purchaseOrderNumber, taxIdOrGst, plan, amountUsd, paymentTerms } = body;
 
-    if (!companyName || !billingEmail) {
+    if (!companyName || !billingEmail || typeof companyName !== "string" || typeof billingEmail !== "string") {
       return NextResponse.json({ error: "Company name and billing email are required." }, { status: 400 });
+    }
+    const optStr = (v: unknown, max: number) => v === undefined || v === null || v === "" || (typeof v === "string" && v.length <= max);
+    if (
+      companyName.length > 200 ||
+      !isValidEmail(billingEmail) ||
+      !optStr(billingContactName, 200) ||
+      !optStr(purchaseOrderNumber, 100) ||
+      !optStr(taxIdOrGst, 100) ||
+      !optStr(plan, 32) ||
+      (paymentTerms !== undefined && paymentTerms !== null && paymentTerms !== "" && paymentTerms !== "NET_30" && paymentTerms !== "NET_60") ||
+      (amountUsd !== undefined && amountUsd !== null && amountUsd !== "" &&
+        (!Number.isFinite(Number(amountUsd)) || Number(amountUsd) <= 0 || Number(amountUsd) > 10_000_000))
+    ) {
+      return NextResponse.json({ error: "Invalid invoice request fields." }, { status: 400 });
     }
 
     const invoice = await createEnterpriseInvoiceRequest({
@@ -75,7 +94,7 @@ export async function POST(req: NextRequest) {
       invoice,
     }, { status: 201 });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[API Error] app/api/billing/enterprise-invoice/route.ts:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

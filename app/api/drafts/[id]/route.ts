@@ -85,6 +85,13 @@ export async function PUT(
 
     const { title, summary, sections, faqs, schema, reviewComment, changeSummary } = body as Record<string, unknown>;
 
+    const MAX_JSON_FIELD = 500_000;
+    for (const field of [sections, faqs, schema]) {
+      if (field !== undefined && JSON.stringify(field).length > MAX_JSON_FIELD) {
+        return errorResponse("Draft content is too large.", 413);
+      }
+    }
+
     const updatedSections = sections !== undefined ? JSON.stringify(sections) : existing.sectionsJson;
     const updatedFaqs = faqs !== undefined ? JSON.stringify(faqs) : existing.faqsJson;
     const updatedSchema = schema !== undefined ? JSON.stringify(schema) : existing.schemaJson;
@@ -99,7 +106,7 @@ export async function PUT(
         sectionsJson: updatedSections,
         faqsJson: updatedFaqs,
         schemaJson: updatedSchema,
-        reviewComment: typeof reviewComment === "string" ? reviewComment.trim() : existing.reviewComment,
+        reviewComment: typeof reviewComment === "string" ? reviewComment.trim().slice(0, 2000) : existing.reviewComment,
       },
     });
 
@@ -119,7 +126,7 @@ export async function PUT(
         faqsJson: updated.faqsJson,
         schemaJson: updated.schemaJson,
         qaScoresJson: updated.qaScoresJson,
-        changeSummary: typeof changeSummary === "string" ? changeSummary : "Manual edit",
+        changeSummary: typeof changeSummary === "string" ? changeSummary.slice(0, 500) : "Manual edit",
         changedById: user.id,
       },
     });

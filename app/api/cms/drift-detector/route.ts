@@ -1,10 +1,33 @@
 import { NextResponse } from "next/server";
-import { createHash } from "node:crypto";
-import { db } from "@/lib/db";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { getSession } from "@/lib/auth";
 import { captureTelemetry } from "@/lib/telemetry";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+
+function hasValidWebhookSecret(request: Request): boolean {
+  const expected = process.env.CMS_WEBHOOK_SECRET?.trim();
+  const provided = request.headers.get("x-webhook-secret")?.trim();
+  if (!expected || !provided) return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(provided);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 export async function POST(request: Request) {
   try {
+    // Accept either an authenticated dashboard session or a CMS webhook carrying the shared secret.
+    if (!hasValidWebhookSecret(request)) {
+      const session = await getSession();
+      if (!session?.user) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+    }
+
+    const rl = await checkRateLimit(`cms-drift:${getClientIp(request)}`, 60, 60);
+    if (!rl.success) {
+      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    }
+
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object") {
       return NextResponse.json({ error: "Invalid CMS webhook payload" }, { status: 400 });
@@ -18,7 +41,17 @@ export async function POST(request: Request) {
       cmsProvider?: string;
     };
 
-    if (!url || !currentSpecs) {
+    if (
+      typeof url !== "string" ||
+      url.length > 2048 ||
+      !currentSpecs ||
+      typeof currentSpecs !== "object" ||
+      Array.isArray(currentSpecs) ||
+      Object.keys(currentSpecs).length > 200 ||
+      (pageId !== undefined && (typeof pageId !== "string" || pageId.length > 200)) ||
+      (previousHash !== undefined && (typeof previousHash !== "string" || previousHash.length > 128)) ||
+      (cmsProvider !== undefined && (typeof cmsProvider !== "string" || cmsProvider.length > 50))
+    ) {
       return NextResponse.json(
         { error: "Page URL and current technical specifications are required for drift detection." },
         { status: 400 }

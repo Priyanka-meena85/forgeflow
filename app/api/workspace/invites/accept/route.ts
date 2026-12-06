@@ -1,21 +1,30 @@
 import { NextResponse } from "next/server";
 import { InvitationStatus } from "@prisma/client";
-import { createSession, hashPassword } from "@/lib/auth";
+import { createSession, hashPassword, revokeAllSessions, validatePasswordStrength, verifyPassword } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hashToken } from "@/lib/tokens";
 import { errorResponse } from "@/lib/http";
+import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rateLimit";
 
 export async function POST(request: Request) {
   try {
+    // Public, token-authenticated endpoint: throttle token guessing.
+    const rl = await checkRateLimit(
+      `invite-accept:${getClientIp(request)}`,
+      RATE_LIMITS.AUTH.limit,
+      RATE_LIMITS.AUTH.windowSeconds,
+    );
+    if (!rl.success) return errorResponse("Too many attempts. Please try again later.", 429);
+
     const body: unknown = await request.json().catch(() => null);
     if (!body || typeof body !== "object") return errorResponse("Invalid request body.", 400);
 
     const { token, name, password } = body as Record<string, unknown>;
-    if (typeof token !== "string" || !token.trim()) {
+    if (typeof token !== "string" || !token.trim() || token.length > 256) {
       return errorResponse("Invitation token is required.", 400);
     }
-    if (typeof password !== "string" || password.length < 8 || password.length > 128) {
-      return errorResponse("Password must be between 8 and 128 characters.", 400);
+    if (typeof password !== "string" || password.length > 256) {
+      return errorResponse("Password is required.", 400);
     }
 
     const tokenHash = hashToken(token.trim());
@@ -36,8 +45,10 @@ export async function POST(request: Request) {
       return errorResponse("This invitation has expired. Please ask the administrator to invite you again.", 410);
     }
 
-    const passwordHash = await hashPassword(password);
-    const displayName = typeof name === "string" && name.trim().length > 0 ? name.trim() : null;
+    if (name !== undefined && name !== null && (typeof name !== "string" || name.length > 100)) {
+      return errorResponse("Name must be 100 characters or fewer.", 400);
+    }
+    const displayName = typeof name === "string" && name.trim().length > 0 ? name.replace(/[<>]/g, "").trim() : null;
 
     // Check if a user with this email already exists in system
     let user = await db.user.findUnique({
@@ -45,7 +56,21 @@ export async function POST(request: Request) {
     });
 
     if (user) {
-      // User exists: update organization and role
+      // Existing account: the person must prove they own it with their CURRENT password.
+      // (Previously the invite silently overwrote the password — anyone holding an invite link
+      // for an existing email could take over that account.)
+      if (!(await verifyPassword(password, user.passwordHash))) {
+        return errorResponse(
+          "An account with this email already exists. Enter your existing ForgeFlow password to join this workspace.",
+          401,
+        );
+      }
+      if (user.organizationId !== invitation.organizationId && user.role === "OWNER") {
+        return errorResponse(
+          "You own another ForgeFlow workspace. Transfer ownership there before joining a different workspace.",
+          409,
+        );
+      }
       user = await db.user.update({
         where: { id: user.id },
         data: {
@@ -53,11 +78,15 @@ export async function POST(request: Request) {
           role: invitation.role,
           name: displayName || user.name,
           emailVerified: new Date(),
-          passwordHash,
         },
         include: { organization: true },
       });
+      // Role/tenant changed: end sessions that carried the old context.
+      await revokeAllSessions(user.id);
     } else {
+      const strengthError = validatePasswordStrength(password, invitation.email);
+      if (strengthError) return errorResponse(strengthError, 400);
+      const passwordHash = await hashPassword(password);
       // Create new team user
       user = await db.user.create({
         data: {
@@ -114,9 +143,6 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("Accept invite error:", error);
-    return errorResponse(
-      error instanceof Error ? error.message : "Failed to accept invitation. Please try again.",
-      500,
-    );
+    return errorResponse("Failed to accept invitation. Please try again.", 500);
   }
 }

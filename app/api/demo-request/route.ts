@@ -3,11 +3,21 @@ import { sendDemoRequestNotification } from "@/lib/email";
 import { validateDemoRequest } from "@/lib/validation";
 import { captureTelemetry } from "@/lib/telemetry";
 import { db } from "@/lib/db";
+import { getSystemOrganizationId } from "@/lib/systemOrg";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
+    const rl = await checkRateLimit(`demo-request:${getClientIp(request)}`, 5, 600);
+    if (!rl.success) {
+      return NextResponse.json(
+        { success: false, error: "Too many requests. Please try again later." },
+        { status: 429 }
+      );
+    }
+
     const rawBody = await request.json().catch(() => null);
     const validation = validateDemoRequest(rawBody);
 
@@ -32,11 +42,12 @@ export async function POST(request: Request) {
 
     // 1. Durably persist lead in database so no sales lead is ever lost
     try {
-      const systemOrg = await db.organization.findFirst({ select: { id: true } });
-      if (systemOrg) {
+      // Stored under the internal system org — never inside a customer's workspace.
+      const systemOrgId = await getSystemOrganizationId();
+      {
         await db.auditLog.create({
           data: {
-            organizationId: systemOrg.id,
+            organizationId: systemOrgId,
             action: "DEMO_REQUEST_RECEIVED",
             resourceType: "SALES_LEAD",
             resourceId: email,
@@ -49,7 +60,7 @@ export async function POST(request: Request) {
               useCase,
               receivedAt: new Date().toISOString(),
             }),
-            ipAddress: request.headers.get("x-forwarded-for") || "unknown",
+            ipAddress: getClientIp(request).slice(0, 64),
           },
         });
       }

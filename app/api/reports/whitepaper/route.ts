@@ -12,17 +12,28 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const draftId = searchParams.get("draftId");
 
-    let draft = draftId ? await db.draft.findUnique({ where: { id: draftId } }) : null;
-    if (!draft) {
-      const allDrafts = await db.draft.findMany();
-      draft = allDrafts[0] || null;
+    const orgId = session.user.organizationId;
+    if (draftId !== null && (draftId.length === 0 || draftId.length > 100)) {
+      return NextResponse.json({ error: "Invalid draftId" }, { status: 400 });
     }
 
-    const title = draft?.title || "Automating Fault Detection & Diagnostics to Prevent Commercial RTU Compressor Failure";
-    const vertical = draft?.vertical || "Commercial HVAC Rooftop Units";
-    const equipment = (draft as { targetEquipment?: string | null })?.targetEquipment || "Commercial Scroll Compressor (40-Ton)";
-    const standard = (draft as { complianceStandard?: string | null })?.complianceStandard || "ASHRAE Standard 90.1 / ISO 9001:2015";
-    const orgName = session.user.name || "AccuDrive Reliability Systems";
+    // Scope every lookup to the caller's organization (prevents cross-tenant IDOR).
+    let draft = draftId
+      ? await db.draft.findFirst({ where: { id: draftId, organizationId: orgId } })
+      : null;
+    if (draftId && !draft) {
+      return NextResponse.json({ error: "Draft not found" }, { status: 404 });
+    }
+    if (!draft) {
+      const orgDrafts = await db.draft.findMany({ where: { organizationId: orgId } });
+      draft = orgDrafts[0] || null;
+    }
+
+    const title = escapeHtml(draft?.title || "Automating Fault Detection & Diagnostics to Prevent Commercial RTU Compressor Failure");
+    const vertical = escapeHtml(draft?.vertical || "Commercial HVAC Rooftop Units");
+    const equipment = escapeHtml((draft as { targetEquipment?: string | null })?.targetEquipment || "Commercial Scroll Compressor (40-Ton)");
+    const standard = escapeHtml((draft as { complianceStandard?: string | null })?.complianceStandard || "ASHRAE Standard 90.1 / ISO 9001:2015");
+    const orgName = escapeHtml(session.user.organization?.name || session.user.name || "AccuDrive Reliability Systems");
 
     // Build print-ready standalone HTML document for high-res PDF generation
     const whitepaperHtml = `<!DOCTYPE html>
@@ -134,10 +145,23 @@ export async function GET(req: NextRequest) {
 </html>`;
 
     return new NextResponse(whitepaperHtml, {
-      headers: { "Content-Type": "text/html; charset=utf-8" },
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
+        "X-Content-Type-Options": "nosniff",
+      },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[reports/whitepaper] GET failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
+}
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }

@@ -2,15 +2,37 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
 import { captureTelemetry } from "@/lib/telemetry";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { isValidEmail, sanitizeString } from "@/lib/validation";
 
 export async function POST(req: NextRequest) {
   try {
+    const rl = await checkRateLimit(`concierge:${getClientIp(req)}`, 5, 600);
+    if (!rl.success) {
+      return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 });
+    }
+
     const session = await getSession();
-    const body = await req.json();
-    const { companyName, contactName, email, catalogSize, primaryStandards, targetLaunchDays } = body;
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
+    const raw = body as Record<string, unknown>;
+    const companyName = sanitizeString(raw.companyName, 150);
+    const contactName = sanitizeString(raw.contactName, 100);
+    const email = sanitizeString(raw.email, 254).toLowerCase();
+    const catalogSize = Math.min(Math.max(Math.floor(Number(raw.catalogSize) || 250), 1), 10_000_000);
+    const primaryStandards = Array.isArray(raw.primaryStandards)
+      ? raw.primaryStandards.slice(0, 20).map((s) => sanitizeString(s, 100)).filter(Boolean)
+      : null;
+    const launchDays = Math.floor(Number(raw.targetLaunchDays));
+    const targetLaunchDays = Number.isFinite(launchDays) && launchDays > 0 && launchDays <= 365 ? launchDays : null;
 
     if (!companyName || !email) {
       return NextResponse.json({ error: "Company name and contact email are required." }, { status: 400 });
+    }
+    if (!isValidEmail(email)) {
+      return NextResponse.json({ error: "Please provide a valid contact email." }, { status: 400 });
     }
 
     const sowId = `SOW-FORGEFLOW-${Date.now()}`;
@@ -21,8 +43,8 @@ export async function POST(req: NextRequest) {
         companyName: String(companyName).trim(),
         contactName: String(contactName || "Engineering Director").trim(),
         email: String(email).trim().toLowerCase(),
-        estimatedCatalogSkus: Number(catalogSize) || 250,
-        primaryStandards: Array.isArray(primaryStandards) ? primaryStandards : ["ASME Y14.5", "ISO 10303", "DIN EN 10204"],
+        estimatedCatalogSkus: catalogSize,
+        primaryStandards: primaryStandards && primaryStandards.length ? primaryStandards : ["ASME Y14.5", "ISO 10303", "DIN EN 10204"],
       },
       deliverables: [
         "Phase 1: Automated 3D CAD/STEP & PDF spec sheet ingestion and OCR extraction",
@@ -64,7 +86,7 @@ export async function POST(req: NextRequest) {
       sow,
     }, { status: 201 });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("[api/concierge/setup] Request failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

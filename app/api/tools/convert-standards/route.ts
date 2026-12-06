@@ -90,20 +90,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { category, customInput } = body;
+    const body = await req.json().catch(() => null);
+    const rawCategory = body && typeof body === "object" ? (body as { category?: unknown }).category : undefined;
+    // Own-property lookup only (prevents "__proto__"/"constructor" prototype lookups).
+    const category =
+      typeof rawCategory === "string" && Object.prototype.hasOwnProperty.call(conversionRegistry, rawCategory)
+        ? rawCategory
+        : "hvac";
 
-    const matchedPairs = conversionRegistry[category] || conversionRegistry.hvac;
+    const matchedPairs = conversionRegistry[category];
 
     return NextResponse.json({
       success: true,
-      category: category || "hvac",
+      category,
       totalMappedStandards: matchedPairs.length,
       conversionPairs: matchedPairs,
       complianceNote: "Tolerance rounding certified per NIST Special Publication 811 & ISO 80000-1 Quantities and Units.",
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[tools/convert-standards] failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

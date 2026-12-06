@@ -2,18 +2,39 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { callGeminiApi } from "@/lib/gemini";
 import { errorResponse } from "@/lib/http";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
+import { looksLikeActiveContent } from "@/lib/uploadSecurity";
+
+const MAX_SPEC_TEXT_CHARS = 200_000;
 
 export async function POST(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return errorResponse("Sign in to ingest spec sheets.", 401);
 
+    const rl = await checkRateLimit(
+      `taxonomy-ingest:${user.organizationId}`,
+      RATE_LIMITS.AI_GENERATION.limit,
+      RATE_LIMITS.AI_GENERATION.windowSeconds,
+    );
+    if (!rl.success) return errorResponse("Rate limit exceeded. Please try again later.", 429);
+
     const body = await request.json().catch(() => null);
-    const { specText, verticalHint } = (body || {}) as { specText?: string; verticalHint?: string };
+    const { specText, verticalHint: rawHint } = (body || {}) as { specText?: unknown; verticalHint?: unknown };
 
     if (!specText || typeof specText !== "string" || specText.trim().length < 20) {
       return errorResponse("Please provide at least 20 characters of technical spec or datasheet text.", 400);
     }
+    if (specText.length > MAX_SPEC_TEXT_CHARS) {
+      return errorResponse("Spec text is too large. Please submit at most 200,000 characters.", 413);
+    }
+    if (looksLikeActiveContent(specText)) {
+      return errorResponse("HTML, SVG, XML or executable content is not accepted. Paste plain spec text.", 415);
+    }
+    if (rawHint !== undefined && rawHint !== null && typeof rawHint !== "string") {
+      return errorResponse("verticalHint must be a string.", 400);
+    }
+    const verticalHint = typeof rawHint === "string" ? rawHint.replace(/[<>]/g, "").trim().slice(0, 200) : "";
 
     const prompt = `You are a Chief Industrial Reliability Engineer and Taxonomy Architect for ForgeFlow.
 Analyze the following technical equipment specification or datasheet:

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { Prisma, UserRole } from "@prisma/client";
-import { createSession, hashPassword } from "@/lib/auth";
+import { createSession, hashPassword, validatePasswordStrength } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { sendVerificationEmail } from "@/lib/email";
 import { generateSecureToken } from "@/lib/tokens";
 import { errorResponse } from "@/lib/http";
-import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rateLimit";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 type RegisterTx = {
   organization: {
@@ -49,14 +49,14 @@ export async function POST(request: Request) {
       typeof email !== "string" ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
       typeof password !== "string" ||
-      password.length < 8 ||
-      password.length > 128 ||
       typeof companyName !== "string" ||
       companyName.trim().length < 2 ||
       companyName.trim().length > 100
     ) {
-      return errorResponse("Enter a valid email, company name, and password (8–128 characters).", 400);
+      return errorResponse("Enter a valid email address and company name.", 400);
     }
+    const strengthError = validatePasswordStrength(password, email);
+    if (strengthError) return errorResponse(strengthError, 400);
 
     const normalizedEmail = email.trim().toLowerCase();
     const passwordHash = await hashPassword(password);
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
       },
       verification: {
         sent: emailResult.success,
-        previewUrl: emailResult.previewUrl,
+        ...(emailResult.previewUrl ? { previewUrl: emailResult.previewUrl } : {}),
       },
     });
   } catch (error) {
@@ -130,7 +130,7 @@ export async function POST(request: Request) {
     }
     console.error("Register error:", error);
     return errorResponse(
-      error instanceof Error ? error.message : "Failed to create workspace. Please try again.",
+      "Failed to create workspace. Please try again.",
       500,
     );
   }

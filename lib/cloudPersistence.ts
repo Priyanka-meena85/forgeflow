@@ -39,23 +39,11 @@ export async function loadCloudCollection<T>(
     // 1. Try PostgreSQL durable storage first (essential for serverless Vercel)
     if (node.db) {
       try {
-        const org = await node.db.organization.findFirst({
-          select: { id: true, brandVoiceJson: true },
-        });
+        // Cross-tenant collections live under the internal system organization (see lib/systemOrg.ts),
+        // never inside a customer's organization row or audit log.
+        const org = { id: await (await import("@/lib/systemOrg")).getSystemOrganizationId() };
 
-        if (org) {
-          // If loading brand-voice, check direct org column
-          if (collectionKey === "brand-voice" && org.brandVoiceJson) {
-            try {
-              const parsed = JSON.parse(org.brandVoiceJson);
-              if (Array.isArray(parsed) && parsed.length > 0) {
-                return parsed as T[];
-              }
-            } catch {
-              // Parse error fallback
-            }
-          }
-
+        {
           // Check latest snapshot stored in durable AuditLog
           const latestLog = await node.db.auditLog.findFirst({
             where: {
@@ -116,15 +104,8 @@ export async function saveCloudCollection<T>(
     // 1. Persist to PostgreSQL (durable across all serverless instances and cold starts)
     if (node.db) {
       try {
-        const org = await node.db.organization.findFirst({ select: { id: true } });
-        if (org) {
-          if (collectionKey === "brand-voice") {
-            await node.db.organization.update({
-              where: { id: org.id },
-              data: { brandVoiceJson: jsonPayload },
-            });
-          }
-
+        const org = { id: await (await import("@/lib/systemOrg")).getSystemOrganizationId() };
+        {
           // Save durable snapshot in AuditLog
           await node.db.auditLog.create({
             data: {

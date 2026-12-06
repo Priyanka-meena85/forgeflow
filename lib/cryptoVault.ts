@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { resolveEncryptionKey } from "@/lib/secrets";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 16;
@@ -8,8 +9,10 @@ const AUTH_TAG_LENGTH = 16;
  * Resolves the 32-byte vault master key from environment variables or generates a secure local fallback.
  */
 function getMasterKey(): Buffer {
-  const secret = process.env.ENCRYPTION_MASTER_KEY || process.env.NEXTAUTH_SECRET || "forgeflow-industrial-aerospace-vault-key-32b";
-  return crypto.createHash("sha256").update(secret).digest();
+  return resolveEncryptionKey(
+    ["ENCRYPTION_MASTER_KEY", "NEXTAUTH_SECRET"],
+    "forgeflow-industrial-aerospace-vault-key-32b",
+  );
 }
 
 /**

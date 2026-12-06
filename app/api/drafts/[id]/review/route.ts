@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { DraftStatus } from "@prisma/client";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, canApproveSpec, canPublishDraft } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { serializeDraft } from "@/lib/drafts";
 import { errorResponse } from "@/lib/http";
@@ -36,6 +36,9 @@ export async function POST(
     }
 
     const nextStatus = statusMap[action.toLowerCase()];
+    if (nextStatus === DraftStatus.PUBLISHED ? !canPublishDraft(user) : !canApproveSpec(user)) {
+      return errorResponse("Access denied. Your role cannot perform this review action.", 403);
+    }
     const reviewComment = typeof comment === "string" ? comment.trim().slice(0, 2000) : draft.reviewComment;
 
     const updated = await db.draft.update({
@@ -52,7 +55,7 @@ export async function POST(
       data: {
         organizationId: user.organizationId,
         userId: user.id,
-        action: `DRAFT_REVIEW_${action.toUpperCase()}`,
+        action: `DRAFT_REVIEW_${action.toLowerCase().toUpperCase()}`,
         resourceType: "Draft",
         resourceId: draft.id,
         metadataJson: JSON.stringify({ nextStatus, comment: reviewComment }),

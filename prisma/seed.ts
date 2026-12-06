@@ -38,7 +38,10 @@ async function main() {
   });
 
   // 2. Create Initial Owner, Reviewer, and Author Users
-  const passwordHash = await hashPassword("ForgeFlow2026!");
+  // No default credentials: use SEED_DEMO_PASSWORD, or generate a random one per seed run.
+  // (The public "Live Demo" buttons sign in server-side via /api/auth/demo and need no password.)
+  const demoPassword = process.env.SEED_DEMO_PASSWORD || randomBytes(12).toString("base64url");
+  const passwordHash = await hashPassword(demoPassword);
   const user = await prisma.user.upsert({
     where: { email: "admin@accudrive.io" },
     update: {
@@ -250,7 +253,11 @@ async function main() {
     },
   });
 
-  console.log("Seeding complete! User created: admin@accudrive.io (Password: ForgeFlow2026!)");
+  console.log(
+    process.env.SEED_DEMO_PASSWORD
+      ? "Seeding complete! Demo users use the password from SEED_DEMO_PASSWORD."
+      : `Seeding complete! Demo users: admin@accudrive.io, marcus.vance@accudrive.io, content.lead@accudrive.io — one-time generated password: ${demoPassword} (set SEED_DEMO_PASSWORD to choose your own).`,
+  );
 }
 
 main()

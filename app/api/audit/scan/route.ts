@@ -1,13 +1,21 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { sanitizeString } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json().catch(() => ({}));
-    const { domain, industry, keyword } = body;
+    // Public lead-gen endpoint: rate limit per client IP
+    const rl = await checkRateLimit(`audit-scan:${getClientIp(request)}`, 10, 60);
+    if (!rl.success) {
+      return NextResponse.json({ success: false, error: "Too many requests. Please try again later." }, { status: 429 });
+    }
 
-    if (!domain || typeof domain !== "string") {
+    const body = await request.json().catch(() => ({}));
+    const { domain, industry, keyword } = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+
+    if (!domain || typeof domain !== "string" || domain.length > 253 + 16) {
       return NextResponse.json(
         { success: false, error: "Valid company domain is required." },
         { status: 400 }
@@ -15,8 +23,15 @@ export async function POST(request: Request) {
     }
 
     const cleanDomain = domain.replace(/^https?:\/\//i, "").replace(/\/.*$/, "").trim().toLowerCase();
-    const cleanKeyword = (keyword || "Industrial Machinery Parts").trim();
-    const cleanIndustry = (industry || "Precision Manufacturing").trim();
+    // Hostname syntax only (this endpoint never fetches the domain)
+    if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(cleanDomain)) {
+      return NextResponse.json(
+        { success: false, error: "Valid company domain is required." },
+        { status: 400 }
+      );
+    }
+    const cleanKeyword = sanitizeString(keyword, 200) || "Industrial Machinery Parts";
+    const cleanIndustry = sanitizeString(industry, 200) || "Precision Manufacturing";
 
     // Deterministic diagnostic scoring based on domain hash
     let hash = 0;
@@ -71,7 +86,7 @@ export async function POST(request: Request) {
       scannedAt: new Date().toISOString(),
     });
   } catch (err) {
-    const errorMsg = err instanceof Error ? err.message : "Audit scan failed";
-    return NextResponse.json({ success: false, error: errorMsg }, { status: 500 });
+    console.error("[Audit Scan Error]:", err);
+    return NextResponse.json({ success: false, error: "Audit scan failed" }, { status: 500 });
   }
 }

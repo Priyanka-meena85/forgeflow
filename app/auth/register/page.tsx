@@ -22,8 +22,8 @@ export default function RegisterPage() {
     setError("");
     setSuccessMessage("");
 
-    if (formData.password.length < 8) {
-      setError("Password must be at least 8 characters.");
+    if (formData.password.length < 10) {
+      setError("Password must be at least 10 characters (letters + a number or symbol).");
       setLoading(false);
       return;
     }
@@ -141,13 +141,13 @@ export default function RegisterPage() {
 
             <div>
               <label htmlFor="reg-password" className="block text-xs font-medium text-slate-300 mb-1">
-                Password (min. 8 characters)
+                Password (min. 10 characters)
               </label>
               <input
                 id="reg-password"
                 type="password"
                 required
-                minLength={8}
+                minLength={10}
                 autoComplete="new-password"
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}

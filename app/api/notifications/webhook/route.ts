@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
+import { safeFetch } from "@/lib/ssrf";
+
+function str(value: unknown, max: number): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim().slice(0, max) : undefined;
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -9,8 +14,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { webhookUrl, channelName, eventType, draftTitle, equipment } = body;
+    const body: unknown = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
+    const raw = body as Record<string, unknown>;
+    const webhookUrl = str(raw.webhookUrl, 2048);
+    const channelName = str(raw.channelName, 80);
+    const eventType = str(raw.eventType, 64);
+    const draftTitle = str(raw.draftTitle, 240);
+    const equipment = str(raw.equipment, 160);
 
     const orgId = session.user.organizationId || "seed-org-industrial";
     const title = draftTitle || "Root Cause Protocol: Stamping Die Galling & Weld Inspection";
@@ -56,9 +69,10 @@ export async function POST(req: NextRequest) {
     };
 
     let dispatched = false;
-    if (webhookUrl && webhookUrl.startsWith("http")) {
+    if (webhookUrl) {
       try {
-        const response = await fetch(webhookUrl, {
+        // SSRF guard: blocks internal hosts, re-validates redirects, 10s timeout.
+        const response = await safeFetch(webhookUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -89,7 +103,7 @@ export async function POST(req: NextRequest) {
       payload,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to dispatch webhook";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Notification webhook error:", err);
+    return NextResponse.json({ error: "Failed to dispatch webhook" }, { status: 500 });
   }
 }

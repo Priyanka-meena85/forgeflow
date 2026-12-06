@@ -1,5 +1,6 @@
 "use client";
 
+import { safeJson } from "@/lib/safeJson";
 export interface ExpertReviewerProps {
   reviewerName: string;
   jobTitle: string;
@@ -37,7 +38,7 @@ export function ExpertReviewBlock({
       {/* JSON-LD Schema.org Person injection for search bots & LLMs */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(personSchema) }}
+        dangerouslySetInnerHTML={{ __html: safeJson(JSON.stringify(personSchema)) }}
       />
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800/80 pb-3">

@@ -21,6 +21,10 @@ export async function verifyPassword(password: string, stored: string) {
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
+export function isUserDisabled(user: { deactivatedAt?: Date | string | null; deletedAt?: Date | string | null } | null | undefined) {
+  return Boolean(user?.deactivatedAt || user?.deletedAt);
+}
+
 function tokenDigest(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -56,6 +60,12 @@ export async function getSessionUser() {
   if (!session) return null;
   if (session.expiresAt <= new Date()) {
     await db.session.delete({ where: { id: session.id } });
+    return null;
+  }
+
+  // Deprovisioned (SCIM / admin) accounts lose access immediately, even with a live cookie.
+  if (isUserDisabled(session.user)) {
+    await db.session.deleteMany({ where: { userId: session.user.id } });
     return null;
   }
 
@@ -110,4 +120,43 @@ export function canManageBilling(user?: { role: string } | null): boolean {
 
 export function canManageTeam(user?: { role: string } | null): boolean {
   return isOrgAdmin(user?.role);
+}
+
+// -----------------------------------------------------------------------------
+// Login hardening helpers
+// -----------------------------------------------------------------------------
+
+/** Pre-computed hash used when the email doesn't exist, so response timing doesn't reveal accounts. */
+let dummyHashPromise: Promise<string> | null = null;
+export async function verifyPasswordOrDummy(password: string, stored: string | null | undefined) {
+  if (stored) return verifyPassword(password, stored);
+  dummyHashPromise ??= hashPassword(randomBytes(16).toString("hex"));
+  await verifyPassword(password, await dummyHashPromise);
+  return false;
+}
+
+const COMMON_PASSWORDS = new Set([
+  "password", "password1", "password123", "12345678", "123456789", "1234567890", "qwerty123",
+  "qwertyuiop", "11111111", "iloveyou", "admin123", "administrator", "letmein1", "welcome1",
+  "changeme", "forgeflow", "forgeflow2026!", "abc12345", "passw0rd",
+]);
+
+/** Returns an error message, or null if the password is acceptable. */
+export function validatePasswordStrength(password: string, email?: string): string | null {
+  if (password.length < 10) return "Password must be at least 10 characters.";
+  if (password.length > 128) return "Password must be at most 128 characters.";
+  if (!/[a-zA-Z]/.test(password) || !/[0-9\W_]/.test(password)) {
+    return "Password must contain letters and at least one number or symbol.";
+  }
+  const lower = password.toLowerCase();
+  if (COMMON_PASSWORDS.has(lower)) return "This password is too common. Choose a less predictable one.";
+  if (email && lower.includes(email.split("@")[0].toLowerCase()) && email.split("@")[0].length >= 4) {
+    return "Password must not contain your email name.";
+  }
+  return null;
+}
+
+/** Invalidate every session for a user (password change / reset / MFA disable). */
+export async function revokeAllSessions(userId: string) {
+  await db.session.deleteMany({ where: { userId } });
 }

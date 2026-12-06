@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, isOrgAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { errorResponse } from "@/lib/http";
 
@@ -25,6 +25,9 @@ export async function GET() {
 export async function PATCH(request: Request) {
   const user = await getSessionUser();
   if (!user) return errorResponse("Sign in to update workspace settings.", 401);
+  if (!isOrgAdmin(user.role)) {
+    return errorResponse("Only workspace owners and administrators can update workspace settings.", 403);
+  }
   const body: unknown = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return errorResponse("Invalid request body.", 400);
   const input = body as Record<string, unknown>;
@@ -41,6 +44,17 @@ export async function PATCH(request: Request) {
   }
   if (typeof input.website === "string" && input.website.length > 500) {
     return errorResponse("Website URL must be 500 characters or fewer.", 400);
+  }
+  if (typeof input.website === "string" && input.website.trim()) {
+    const raw = input.website.trim();
+    let valid = false;
+    try {
+      const parsed = new URL(raw.includes("://") ? raw : `https://${raw}`);
+      valid = (parsed.protocol === "http:" || parsed.protocol === "https:") && !parsed.username && !parsed.password;
+    } catch {
+      valid = false;
+    }
+    if (!valid) return errorResponse("Website must be a valid http(s) URL.", 400);
   }
   if (typeof input.productDescription === "string" && input.productDescription.length > 2000) {
     return errorResponse("Product description must be 2,000 characters or fewer.", 400);

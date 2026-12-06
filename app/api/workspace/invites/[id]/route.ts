@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { UserRole } from "@prisma/client";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, canManageTeam } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { errorResponse } from "@/lib/http";
 
@@ -12,11 +11,12 @@ export async function DELETE(
     const user = await getSessionUser();
     if (!user) return errorResponse("Sign in to manage invitations.", 401);
 
-    if (user.role !== UserRole.OWNER && user.role !== UserRole.ADMIN) {
+    if (!canManageTeam(user)) {
       return errorResponse("Only workspace owners and administrators can revoke invitations.", 403);
     }
 
     const { id } = await params;
+    if (!id || id.length > 100) return errorResponse("Invitation not found.", 404);
     const invitation = await db.invitation.findUnique({
       where: { id },
     });

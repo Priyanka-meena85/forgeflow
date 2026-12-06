@@ -32,6 +32,7 @@ const SlackReviewBotConfig = dynamic(() => import("@/components/SlackReviewBotCo
 const CompetitorAeoDisplacer = dynamic(() => import("@/components/CompetitorAeoDisplacer").then((m) => m.CompetitorAeoDisplacer), { loading: TabLoadingSkeleton, ssr: false });
 const GoogleSearchConsoleSync = dynamic(() => import("@/components/GoogleSearchConsoleSync").then((m) => m.GoogleSearchConsoleSync), { loading: TabLoadingSkeleton, ssr: false });
 const UnitStandardConverter = dynamic(() => import("@/components/UnitStandardConverter").then((m) => m.UnitStandardConverter), { loading: TabLoadingSkeleton, ssr: false });
+const MfaSettingsCard = dynamic(() => import("@/components/MfaSettingsCard").then((m) => m.MfaSettingsCard), { loading: TabLoadingSkeleton, ssr: false });
 const EnterpriseSsoConfig = dynamic(() => import("@/components/EnterpriseSsoConfig").then((m) => m.EnterpriseSsoConfig), { loading: TabLoadingSkeleton, ssr: false });
 const EnterpriseScimProvisioning = dynamic(() => import("@/components/EnterpriseScimProvisioning").then((m) => m.EnterpriseScimProvisioning), { loading: TabLoadingSkeleton, ssr: false });
 const CadExplodedViewStudio = dynamic(() => import("@/components/CadExplodedViewStudio").then((m) => m.CadExplodedViewStudio), { loading: TabLoadingSkeleton, ssr: false });
@@ -4644,6 +4645,13 @@ function ForgeFlowWorkspace() {
         {activeTab === "3D CAD Inspector" && (
           <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
             <CadExplodedViewStudio />
+          </div>
+        )}
+
+        {/* ACCOUNT SECURITY: TWO-FACTOR AUTHENTICATION (all roles) */}
+        {activeTab === "Account Security" && (
+          <div className="p-6 space-y-6 max-w-4xl animate-fade-in">
+            <MfaSettingsCard />
           </div>
         )}
 

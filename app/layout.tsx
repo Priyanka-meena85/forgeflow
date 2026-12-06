@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { CookieConsentBanner } from "@/components/CookieConsentBanner";
 import { AnalyticsScript } from "@/components/AnalyticsScript";
+import { JsonLd } from "@/components/JsonLd";
+import { SITE, organizationJsonLd, verificationMetadata, websiteJsonLd } from "@/lib/seo";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -10,15 +12,60 @@ export const viewport: Viewport = {
   themeColor: "#0284c7",
 };
 
+const defaultTitle = `${SITE.name} | ${SITE.tagline}`;
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://forgeflow.industrial.com"),
-  title: "ForgeFlow | Enterprise Industrial SEO & AEO Content Engine",
-  description:
-    "Plan • Generate • Optimize • Grow. Pre-built industrial taxonomies, closed-loop structural QA validation, and native AEO/GEO schema for manufacturing and industrial B2B companies.",
+  metadataBase: new URL(SITE.url),
+  applicationName: SITE.name,
+  title: {
+    default: defaultTitle,
+    template: "%s",
+  },
+  description: SITE.description,
+  keywords: [...SITE.keywords],
+  authors: [{ name: SITE.legalName, url: SITE.url }],
+  creator: SITE.legalName,
+  publisher: SITE.legalName,
+  category: "technology",
+  alternates: {
+    canonical: "/",
+    types: { "text/plain": [{ url: "/llms.txt", title: "LLMs.txt" }] },
+  },
+  formatDetection: { telephone: false, email: false, address: false },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  openGraph: {
+    type: "website",
+    url: SITE.url,
+    siteName: SITE.name,
+    locale: SITE.locale,
+    title: defaultTitle,
+    description: SITE.description,
+    images: [{ url: SITE.ogImage, width: 1200, height: 630, alt: defaultTitle }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: defaultTitle,
+    description: SITE.description,
+    images: [SITE.ogImage],
+    site: SITE.twitterHandle,
+    creator: SITE.twitterHandle,
+  },
+  verification: verificationMetadata(),
   icons: {
     icon: "/favicon.ico",
     apple: "/logo-icon.png",
   },
+  manifest: "/manifest.webmanifest",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -33,7 +80,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="min-h-full flex flex-col font-humanist bg-[#fafaf9] text-stone-900 selection:bg-sky-100 selection:text-sky-900" suppressHydrationWarning>
-        {children}
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-lg focus:bg-sky-600 focus:px-4 focus:py-2 focus:text-white focus:shadow-lg"
+        >
+          Skip to content
+        </a>
+        <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
+        <div id="main-content" className="contents">
+          {children}
+        </div>
         <CookieConsentBanner />
         <AnalyticsScript />
       </body>

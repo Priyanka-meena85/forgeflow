@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, canManageTeam } from "@/lib/auth";
 import { getOrganizationTeam, inviteTeamMember } from "@/lib/team";
 import { UserRole } from "@prisma/client";
+import { isValidEmail } from "@/lib/validation";
 
 export async function GET() {
   try {
@@ -19,8 +20,8 @@ export async function GET() {
       invitations: team.invitations,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to fetch team members";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[team] GET failed:", err);
+    return NextResponse.json({ error: "Failed to fetch team members" }, { status: 500 });
   }
 }
 
@@ -32,20 +33,19 @@ export async function POST(req: NextRequest) {
     }
 
     // Only OWNER and ADMIN can invite
-    const currentRole = session.user.role;
-    if (currentRole !== UserRole.OWNER && currentRole !== UserRole.ADMIN) {
+    if (!canManageTeam(session.user)) {
       return NextResponse.json({ error: "Only Organization Owners and Admins can invite team members." }, { status: 403 });
     }
 
-    const body = await req.json();
-    const { email, role } = body;
+    const body = await req.json().catch(() => null);
+    const { email, role } = (body && typeof body === "object" ? body : {}) as { email?: unknown; role?: unknown };
 
-    if (!email || typeof email !== "string" || !email.includes("@")) {
+    if (typeof email !== "string" || !isValidEmail(email)) {
       return NextResponse.json({ error: "Valid email address is required." }, { status: 400 });
     }
 
-    const validRoles = [UserRole.REVIEWER, UserRole.AUTHOR, UserRole.ADMIN];
-    const targetRole = validRoles.includes(role) ? role : UserRole.REVIEWER;
+    const validRoles: UserRole[] = [UserRole.REVIEWER, UserRole.AUTHOR, UserRole.ADMIN];
+    const targetRole = validRoles.includes(role as UserRole) ? (role as UserRole) : UserRole.REVIEWER;
 
     const orgId = session.user.organizationId || "seed-org-industrial";
     const orgName = (session.user as { organizationName?: string; organization?: { name?: string } }).organizationName ||
@@ -68,7 +68,11 @@ export async function POST(req: NextRequest) {
       emailSent: result.emailSent,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to invite team member";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const message = err instanceof Error ? err.message : "";
+    if (message.includes("already a member")) {
+      return NextResponse.json({ error: "That user is already a member of this workspace." }, { status: 409 });
+    }
+    console.error("[team] POST invite failed:", err);
+    return NextResponse.json({ error: "Failed to invite team member" }, { status: 500 });
   }
 }

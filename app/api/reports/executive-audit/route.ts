@@ -9,8 +9,8 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const orgName = searchParams.get("org") || session.user.name || "Apex Motion Systems GmbH";
-    const auditPeriod = searchParams.get("period") || "Q4 2026";
+    const orgName = (searchParams.get("org") || session.user.organization?.name || session.user.name || "Apex Motion Systems GmbH").slice(0, 150);
+    const auditPeriod = (searchParams.get("period") || "Q4 2026").slice(0, 50);
 
     const report = {
       meta: {
@@ -92,7 +92,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, report });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Report generation failed";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("[reports/executive-audit] GET failed:", err);
+    return NextResponse.json({ error: "Report generation failed" }, { status: 500 });
   }
 }

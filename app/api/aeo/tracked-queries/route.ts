@@ -44,8 +44,8 @@ export async function GET(req: NextRequest) {
       })),
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[API Error] app/api/aeo/tracked-queries/route.ts:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -57,11 +57,31 @@ export async function POST(req: NextRequest) {
     }
 
     const orgId = session.user.organizationId || "seed-org-industrial";
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const { keyword, targetUrl, draftId } = body;
 
-    if (!keyword) {
-      return NextResponse.json({ error: "Keyword is required." }, { status: 400 });
+    if (!keyword || typeof keyword !== "string" || keyword.trim().length === 0 || keyword.length > 300) {
+      return NextResponse.json({ error: "Keyword is required (max 300 characters)." }, { status: 400 });
+    }
+    if (targetUrl !== undefined && targetUrl !== null && targetUrl !== "") {
+      if (typeof targetUrl !== "string" || targetUrl.length > 2048 || !/^https?:\/\//i.test(targetUrl)) {
+        return NextResponse.json({ error: "targetUrl must be an http(s) URL." }, { status: 400 });
+      }
+      try {
+        new URL(targetUrl);
+      } catch {
+        return NextResponse.json({ error: "targetUrl must be an http(s) URL." }, { status: 400 });
+      }
+    }
+    if (draftId !== undefined && draftId !== null && draftId !== "") {
+      if (typeof draftId !== "string") {
+        return NextResponse.json({ error: "Invalid draftId." }, { status: 400 });
+      }
+      // BOLA: the referenced draft must belong to the caller's organization
+      const draft = await db.draft.findFirst({ where: { id: draftId, organizationId: orgId }, select: { id: true } });
+      if (!draft) {
+        return NextResponse.json({ error: "Draft not found." }, { status: 404 });
+      }
     }
 
     const scan = await scanQueryCitation({
@@ -91,7 +111,7 @@ export async function POST(req: NextRequest) {
       query: created,
     }, { status: 201 });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[API Error] app/api/aeo/tracked-queries/route.ts:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

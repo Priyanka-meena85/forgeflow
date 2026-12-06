@@ -76,8 +76,8 @@ export async function GET() {
       deals: memoryDeals,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/crm/attribution] Request failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -88,8 +88,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { action } = body;
+    const body = await req.json().catch(() => ({}));
+    const rawAction = (body as { action?: unknown } | null)?.action;
+    if (rawAction !== undefined && (typeof rawAction !== "string" || rawAction.length > 100)) {
+      return NextResponse.json({ error: "Invalid action." }, { status: 400 });
+    }
+    const action = rawAction;
 
     const orgId = session.user.organizationId || "seed-org-industrial";
     await recordAuditLog({
@@ -108,7 +112,7 @@ export async function POST(req: NextRequest) {
       message: "Resynchronized 3 enterprise deals and updated closed-won multi-touch attribution.",
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/crm/attribution] Request failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

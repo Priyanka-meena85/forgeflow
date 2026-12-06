@@ -82,6 +82,12 @@ export interface FallbackUser {
   role: UserRole;
   emailVerified: Date | null;
   image: string | null;
+  mfaEnabled?: boolean;
+  mfaSecret?: string | null;
+  mfaRecoveryCodes?: string | null;
+  passwordChangedAt?: Date | null;
+  deactivatedAt?: Date | null;
+  deletedAt?: Date | null;
   organizationId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -300,6 +306,18 @@ export interface FallbackInvoiceRequest {
   updatedAt: Date;
 }
 
+export interface FallbackApiKey {
+  id: string;
+  organizationId: string;
+  name: string;
+  prefix: string;
+  keyHash: string;
+  scopes: string;
+  lastUsedAt: Date | null;
+  revokedAt: Date | null;
+  createdAt: Date;
+}
+
 export interface FallbackStore {
   organizations: Map<string, FallbackOrg>;
   users: Map<string, FallbackUser>;
@@ -318,6 +336,7 @@ export interface FallbackStore {
   cmsIntegrations: Map<string, FallbackCmsIntegration>;
   aeoTrackerQueries: Map<string, FallbackAeoTrackerQuery>;
   invoiceRequests: Map<string, FallbackInvoiceRequest>;
+  apiKeys?: Map<string, FallbackApiKey>;
 }
 
 interface ForgeFlowGlobalStore {
@@ -431,7 +450,9 @@ const store: FallbackStore = globalStore.__forgeflow_store__ ?? {
   cmsIntegrations: new Map(),
   aeoTrackerQueries: new Map(),
   invoiceRequests: new Map(),
+  apiKeys: new Map(),
 };
+store.apiKeys ??= new Map();
 globalStore.__forgeflow_store__ = store;
 
 // Default Seed Reviewers for immediate out-of-the-box readiness
@@ -509,45 +530,7 @@ if (!store.organizations.has(defaultSeedOrg.id)) {
   store.organizations.set(defaultSeedOrg.id, defaultSeedOrg);
 }
 
-const defaultSeedOrgPriyanka: FallbackOrg = {
-  id: "org_priyanka_dsd",
-  name: "dsd",
-  slug: "dsd",
-  industry: "Industrial Automation & Manufacturing",
-  website: "https://dsd-industrial.example.com",
-  productDescription: "Industrial reliability engineering, automated asset health monitoring, and precision manufacturing systems.",
-  keywords: "predictive maintenance, ISO 9001 compliance, manufacturing automation, asset uptime",
-  plan: "fleet",
-  subscriptionStatus: "active",
-  monthlyPagesLimit: 100,
-  monthlyPagesUsed: 0,
-  billingCycleStart: new Date(),
-  stripeCustomerId: null,
-  stripeSubscriptionId: null,
-  complianceRulesJson: null,
-  brandVoiceJson: null,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
-
-if (!store.organizations.has(defaultSeedOrgPriyanka.id)) {
-  store.organizations.set(defaultSeedOrgPriyanka.id, defaultSeedOrgPriyanka);
-}
-
 const defaultSeedUsers: FallbackUser[] = [
-  {
-    id: "seed-usr-priyanka",
-    email: "priyankameena4656@gmail.com",
-    name: "Priyanka Meena (Enterprise Owner)",
-    passwordHash: "1c38c567b07e10db866e982d91cb13af:0d26fb5b7d042b3eb8aeb9379ae0d5966eaf8e9135314eac1112ed86c83b5e1c312f1756943d0006074f2b6077811345b62de1c06efde834c9804a25b554a66e",
-    role: UserRole.OWNER,
-    emailVerified: new Date(),
-    image: null,
-    organizationId: defaultSeedOrgPriyanka.id,
-    organization: defaultSeedOrgPriyanka,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
   {
     id: "seed-usr-admin",
     email: "admin@accudrive.io",
@@ -589,7 +572,13 @@ const defaultSeedUsers: FallbackUser[] = [
   },
 ];
 
-for (const u of defaultSeedUsers) {
+// Demo accounts are only loaded into the in-memory fallback outside production (or when the
+// operator explicitly enables the public demo). Otherwise a database outage would expose
+// accounts whose credentials are publicly known.
+const allowDemoSeedUsers =
+  process.env.NODE_ENV !== "production" || process.env.DEMO_LOGIN_ENABLED === "true";
+
+for (const u of allowDemoSeedUsers ? defaultSeedUsers : []) {
   if (!store.users.has(u.id)) {
     store.users.set(u.id, u);
   }
@@ -1573,6 +1562,62 @@ const fallbackInvoiceRequest = {
   },
 };
 
+type ApiKeyWhere = { id?: string; organizationId?: string; keyHash?: string; revokedAt?: null };
+
+function apiKeyMatches(k: FallbackApiKey, where?: ApiKeyWhere): boolean {
+  if (!where) return true;
+  if (where.id !== undefined && k.id !== where.id) return false;
+  if (where.organizationId !== undefined && k.organizationId !== where.organizationId) return false;
+  if (where.keyHash !== undefined && k.keyHash !== where.keyHash) return false;
+  if (where.revokedAt === null && k.revokedAt !== null) return false;
+  return true;
+}
+
+const fallbackApiKey = {
+  async create(args: { data: Pick<FallbackApiKey, "organizationId" | "name" | "prefix" | "keyHash" | "scopes"> & { id?: string } }): Promise<FallbackApiKey> {
+    const keys = store.apiKeys!;
+    for (const k of keys.values()) {
+      if (k.keyHash === args.data.keyHash) {
+        throw Object.assign(new Error("Unique constraint failed on keyHash"), { code: "P2002" });
+      }
+    }
+    const rec: FallbackApiKey = {
+      id: args.data.id || generateId("key_"),
+      organizationId: args.data.organizationId,
+      name: args.data.name,
+      prefix: args.data.prefix,
+      keyHash: args.data.keyHash,
+      scopes: args.data.scopes,
+      lastUsedAt: null,
+      revokedAt: null,
+      createdAt: new Date(),
+    };
+    keys.set(rec.id, rec);
+    return rec;
+  },
+  async findMany(args?: { where?: ApiKeyWhere }): Promise<FallbackApiKey[]> {
+    return [...store.apiKeys!.values()]
+      .filter((k) => apiKeyMatches(k, args?.where))
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  },
+  async findFirst(args?: { where?: ApiKeyWhere }): Promise<FallbackApiKey | null> {
+    for (const k of store.apiKeys!.values()) {
+      if (apiKeyMatches(k, args?.where)) return k;
+    }
+    return null;
+  },
+  async findUnique(args: { where: { id?: string; keyHash?: string } }): Promise<FallbackApiKey | null> {
+    return this.findFirst({ where: args.where });
+  },
+  async update(args: { where: { id: string }; data: Partial<FallbackApiKey> }): Promise<FallbackApiKey> {
+    const existing = store.apiKeys!.get(args.where.id);
+    if (!existing) throw new Error(`API key ${args.where.id} not found.`);
+    const updated: FallbackApiKey = { ...existing, ...args.data, id: existing.id };
+    store.apiKeys!.set(updated.id, updated);
+    return updated;
+  },
+};
+
 const fallbackExpertReviewer = {
   async create(args: { data: Partial<FallbackExpertReviewer> & { organizationId: string; name: string; jobTitle: string; credentials: string } }): Promise<FallbackExpertReviewer> {
     const reviewer: FallbackExpertReviewer = {
@@ -1792,6 +1837,7 @@ export interface FallbackDbInterface {
   cmsIntegration: typeof fallbackCmsIntegration;
   aeoTrackerQuery: typeof fallbackAeoTrackerQuery;
   invoiceRequest: typeof fallbackInvoiceRequest;
+  apiKey: typeof fallbackApiKey;
   $transaction<T>(fn: (tx: FallbackDbInterface) => Promise<T>): Promise<T>;
   $transaction<T>(array: Array<Promise<T>>): Promise<T[]>;
 }
@@ -1813,6 +1859,7 @@ export const fallbackDb: FallbackDbInterface = {
   cmsIntegration: createModelProxy("cmsIntegration", fallbackCmsIntegration),
   aeoTrackerQuery: createModelProxy("aeoTrackerQuery", fallbackAeoTrackerQuery),
   invoiceRequest: createModelProxy("invoiceRequest", fallbackInvoiceRequest),
+  apiKey: createModelProxy("apiKey", fallbackApiKey),
 
   async $transaction<T>(
     fnOrArray: ((tx: FallbackDbInterface) => Promise<T>) | Array<Promise<T>>,

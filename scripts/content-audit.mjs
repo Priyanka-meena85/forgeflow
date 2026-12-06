@@ -1,9 +1,15 @@
 /**
  * ForgeFlow Comprehensive Content & API Deep Audit
- * Tests all pages for 200 OK + key content, and all real API endpoints with auth.
+ * Tests all pages for 200 OK + key content, all real API endpoints with auth,
+ * SEO files, and security regressions (auth required, CSRF, API keys, removed stubs).
+ *
+ * Usage: BASE_URL=http://localhost:8080 [TEST_EMAIL=… TEST_PASSWORD=…] node scripts/content-audit.mjs
+ * Without TEST_PASSWORD it signs in through the demo endpoint (dev, or DEMO_LOGIN_ENABLED=true).
  */
 
-const baseUrl = "http://localhost:8080";
+const baseUrl = (process.env.BASE_URL || "http://localhost:8080").replace(/\/+$/, "");
+// Same-origin header: the app rejects cookie-authenticated writes without it (CSRF defense).
+const ORIGIN = new URL(baseUrl).origin;
 
 const pageTests = [
   { url: "/", checks: ["ForgeFlow", "Industrial Content", "Platform Features", "Start a free pilot"] },
@@ -50,11 +56,17 @@ for (const t of pageTests) {
 console.log("\n--- 2. AUTH & SESSION TESTS ---\n");
 let session = "";
 try {
-  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "admin@accudrive.io", password: "ForgeFlow2026!" }),
-  });
+  const loginRes = process.env.TEST_PASSWORD
+    ? await fetch(`${baseUrl}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: process.env.TEST_EMAIL || "admin@accudrive.io", password: process.env.TEST_PASSWORD }),
+      })
+    : await fetch(`${baseUrl}/api/auth/demo`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ persona: "admin" }),
+      });
   const cookie = loginRes.headers.get("set-cookie");
   if (cookie) session = cookie.split(";")[0];
   const ok = loginRes.status === 200 && Boolean(session);
@@ -75,7 +87,9 @@ try {
 
 // 3. AUTHENTICATED API TESTS
 console.log("\n--- 3. AUTHENTICATED API TESTS ---\n");
-const authHeaders = session ? { "Cookie": session, "Content-Type": "application/json" } : { "Content-Type": "application/json" };
+const authHeaders = session
+  ? { Cookie: session, "Content-Type": "application/json", Origin: ORIGIN }
+  : { "Content-Type": "application/json", Origin: ORIGIN };
 
 const apiTests = [
   { label: "GET /api/health", url: "/api/health", expect: 200 },
@@ -141,6 +155,64 @@ try {
   if (ok) pass++; else fail++;
   console.log(`[${ok ? "PASS" : "FAIL"}] POST /api/tools/localize-standard | ${res.status}`);
 } catch(e) { fail++; console.log(`[FAIL] /api/tools/localize-standard | ${e.message}`); }
+
+// 5. SEO FILES
+console.log("\n--- 5. SEO FILES ---\n");
+const seoTests = [
+  { url: "/robots.txt", must: ["Sitemap:", "Disallow: /api/"] },
+  { url: "/sitemap.xml", must: ["<urlset", "/industries/", "/blog/"] },
+  { url: "/llms.txt", must: ["# ForgeFlow", "## Industries"] },
+  { url: "/manifest.webmanifest", must: ["ForgeFlow"] },
+  { url: "/opengraph-image", must: [] },
+  { url: "/blog/what-is-aeo-for-manufacturing", must: ['rel="canonical"', 'property="og:image"', "application/ld+json"] },
+];
+for (const t of seoTests) {
+  try {
+    const res = await fetch(baseUrl + t.url);
+    const body = t.must.length ? await res.text() : "";
+    const missing = t.must.filter((m) => !body.includes(m));
+    const ok = res.status === 200 && missing.length === 0;
+    if (ok) pass++; else { fail++; failures.push({ url: t.url, missing, status: res.status }); }
+    console.log(`[${ok ? "PASS" : "FAIL"}] ${t.url} | ${res.status}${missing.length ? " | MISSING: " + missing.join(", ") : ""}`);
+  } catch (e) { fail++; console.log(`[FAIL] ${t.url} | ${e.message}`); }
+}
+
+// 6. SECURITY REGRESSIONS
+console.log("\n--- 6. SECURITY REGRESSIONS ---\n");
+const securityTests = [
+  { label: "GET /api/cms without session → 401", url: "/api/cms", expect: [401] },
+  { label: "GET /api/distributor without session → 401", url: "/api/distributor", expect: [401] },
+  { label: "POST /api/ai/chat without session → 401", url: "/api/ai/chat", method: "POST", body: { messages: [] }, expect: [401] },
+  { label: "v1 API rejects made-up key", url: "/api/v1/generate", method: "POST", headers: { "x-api-key": "a".repeat(24) }, body: {}, expect: [401] },
+  { label: "v1 API rejects old test key", url: "/api/v1/generate", method: "POST", headers: { "x-api-key": "test_api_key_valid" }, body: {}, expect: [401] },
+  { label: "Cross-site POST with session → 403 (CSRF)", url: "/api/drafts", method: "POST", headers: session ? { Cookie: session, Origin: "https://evil.example" } : { Cookie: "forgeflow_session=x", Origin: "https://evil.example" }, body: {}, expect: [403] },
+  { label: "Removed Vercel stub → 404", url: "/api/v6/deployments", expect: [404] },
+  { label: "Removed MFA stub → 404", url: "/api/user/mfa-configuration/setup-skipped", expect: [404] },
+  { label: "Unknown blog slug → 404", url: "/blog/does-not-exist", expect: [404] },
+  { label: "Image proxy refuses external hosts", url: "/_next/image?url=https%3A%2F%2Fexample.com%2Fa.png&w=64&q=75", expect: [400] },
+];
+for (const t of securityTests) {
+  try {
+    const res = await fetch(baseUrl + t.url, {
+      method: t.method || "GET",
+      headers: { "Content-Type": "application/json", ...(t.headers || {}) },
+      body: t.body ? JSON.stringify(t.body) : undefined,
+      redirect: "manual",
+    });
+    const ok = t.expect.includes(res.status);
+    if (ok) pass++; else fail++;
+    console.log(`[${ok ? "PASS" : "FAIL"}] ${t.label} | ${res.status}`);
+  } catch (e) { fail++; console.log(`[FAIL] ${t.label} | ${e.message}`); }
+}
+try {
+  const res = await fetch(baseUrl + "/");
+  const required = ["content-security-policy", "strict-transport-security", "x-content-type-options", "referrer-policy"];
+  const missing = required.filter((h) => !res.headers.get(h));
+  const leaks = res.headers.get("x-powered-by");
+  const ok = missing.length === 0 && !leaks;
+  if (ok) pass++; else fail++;
+  console.log(`[${ok ? "PASS" : "FAIL"}] Security headers present, no X-Powered-By${missing.length ? " | MISSING: " + missing.join(", ") : ""}${leaks ? " | X-Powered-By: " + leaks : ""}`);
+} catch (e) { fail++; console.log(`[FAIL] security headers | ${e.message}`); }
 
 // FINAL SCORECARD
 const total = pass + fail;
