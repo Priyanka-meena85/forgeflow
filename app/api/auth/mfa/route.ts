@@ -26,6 +26,17 @@ type MfaUser = {
   mfaRecoveryCodes?: string | null;
 };
 
+function mfaFailure(error: unknown) {
+  logger.error("auth.mfa_error", { error });
+  if (error instanceof Error && error.message.startsWith("Missing or weak encryption secret")) {
+    return errorResponse(
+      "Two-factor authentication isn't available yet: the server's encryption key is not configured. Please contact your administrator.",
+      503,
+    );
+  }
+  return errorResponse("MFA request failed. Please try again.", 500);
+}
+
 async function requireUser() {
   const user = (await getSessionUser()) as MfaUser | null;
   return user;
@@ -88,8 +99,7 @@ export async function POST(request: Request) {
 
     return errorResponse("Unknown action.", 400);
   } catch (error) {
-    logger.error("auth.mfa_error", { error });
-    return errorResponse("MFA request failed. Please try again.", 500);
+    return mfaFailure(error);
   }
 }
 
@@ -118,7 +128,6 @@ export async function DELETE(request: Request) {
     logger.audit("auth.mfa_disabled", { metadata: { userId: user.id } });
     return NextResponse.json({ mfaEnabled: false });
   } catch (error) {
-    logger.error("auth.mfa_error", { error });
-    return errorResponse("MFA request failed. Please try again.", 500);
+    return mfaFailure(error);
   }
 }

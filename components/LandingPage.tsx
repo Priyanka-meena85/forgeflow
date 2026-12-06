@@ -481,7 +481,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
 
       if (data.mfaRequired) {
         // Two-factor accounts finish signing in on the dedicated login page.
-        window.location.href = `/auth/login?email=${encodeURIComponent(email)}`;
+        window.location.assign(new URL(`/auth/login?email=${encodeURIComponent(email)}`, window.location.origin));
         return;
       }
       if (!response.ok || !data.user) {
