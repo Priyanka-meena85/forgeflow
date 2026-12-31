@@ -97,6 +97,10 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
 
+    if (existing.userId !== session.user.id && session.user.role !== "OWNER" && session.user.role !== "ADMIN") {
+      return NextResponse.json({ error: "Only the person who started this job or an administrator can cancel it." }, { status: 403 });
+    }
+
     const cancelled = cancelJob(jobId);
     if (!cancelled) {
       return NextResponse.json({ error: "Job cannot be cancelled (either not found or already terminal)" }, { status: 400 });

@@ -26,6 +26,7 @@ export function ExecutiveRoiModal({
               <span className="css-icon-chart text-emerald-700"></span>
             </span>
             <div>
+              <p className="text-[11px] font-bold uppercase text-amber-800">Estimates and sample figures, not measured results</p>
               <h3 className="font-extrabold text-slate-900 text-base">
                 Executive AEO &amp; Search ROI Digest
               </h3>

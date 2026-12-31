@@ -18,7 +18,7 @@ export function StandardsComplianceChecker() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-zinc-800 gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 text-xs font-mono bg-purple-950 text-purple-400 border border-purple-800 rounded">
+            <span className="px-2 py-0.5 text-xs font-mono bg-purple-50 text-purple-700 border border-purple-200 rounded">
               STANDARDS &amp; COMPLIANCE FACT-CHECKER
             </span>
             <span className="text-xs text-zinc-400 font-mono">ASME • ISO • OSHA • IEC • BIS IS</span>
@@ -40,7 +40,7 @@ export function StandardsComplianceChecker() {
           rows={3}
           value={contentInput}
           onChange={(e) => setContentInput(e.target.value)}
-          className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded text-xs text-zinc-100 font-mono focus:outline-none focus:border-purple-500"
+          className="w-full px-3 py-2 bg-white border border-slate-200 rounded text-xs text-slate-900 font-mono focus:outline-none focus:border-purple-500"
         />
         <div className="flex justify-end">
           <button
@@ -60,26 +60,26 @@ export function StandardsComplianceChecker() {
         {claims.map((claim) => (
           <div
             key={claim.id}
-            className="p-4 bg-zinc-900/80 border border-zinc-800 rounded-lg space-y-2 hover:border-purple-800/60 transition"
+            className="p-4 bg-white border border-slate-200 rounded-lg space-y-2 hover:border-purple-200 transition"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 text-[10px] font-mono font-bold bg-purple-950 text-purple-300 border border-purple-800 rounded">
+                <span className="px-2 py-0.5 text-[10px] font-mono font-bold bg-purple-50 text-purple-700 border border-purple-200 rounded">
                   {claim.detectedStandard}
                 </span>
-                <span className="text-xs font-mono text-zinc-300 font-bold">{claim.governingCode}</span>
+                <span className="text-xs font-mono text-slate-600 font-bold">{claim.governingCode}</span>
               </div>
-              <span className="px-2 py-0.5 text-[10px] font-mono font-bold bg-emerald-950 text-emerald-400 border border-emerald-800 rounded">
+              <span className="px-2 py-0.5 text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded">
                 ✓ VERIFIED ACCURATE
               </span>
             </div>
 
-            <p className="text-xs text-zinc-200 font-medium">
+            <p className="text-xs text-slate-800 font-medium">
               &quot;{claim.claimText}&quot;
             </p>
 
-            <div className="p-2.5 bg-zinc-950/60 rounded border border-zinc-800/60 text-xs text-zinc-400 font-mono">
-              <strong className="text-zinc-300">Official Citation: </strong>
+            <div className="p-2.5 bg-slate-50 rounded border border-slate-200 text-xs text-slate-500 font-mono">
+              <strong className="text-slate-600">Official Citation: </strong>
               {claim.citationText}
             </div>
           </div>

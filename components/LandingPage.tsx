@@ -1,5 +1,7 @@
 "use client";
 
+import { PLANS, PLAN_POINTS, pagesLabel } from "@/lib/plans";
+
 import { safeJson } from "@/lib/safeJson";
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -115,7 +117,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
   // Pricing Billing Toggle (Web-Style Monthly vs Annual)
   const [pricingBilling, setPricingBilling] = useState<"monthly" | "annual">("annual");
 
-  // Interactive Live AI Search Simulator State (Home Page 10x Feature)
+  // Illustration with sample answers State (Home Page 10x Feature)
   const [simulatorScenario, setSimulatorScenario] = useState<"hvac" | "sanitary" | "cnc">("hvac");
   const [simulatorEngine, setSimulatorEngine] = useState<"google" | "perplexity" | "chatgpt">("google");
 
@@ -234,6 +236,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
   const [showPassword, setShowPassword] = useState(false);
   const [companyName, setCompanyName] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
   // Footer & Newsletter State
@@ -424,6 +427,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
   function openAuth(mode: "login" | "register") {
     setAuthMode(mode);
     setError("");
+    setNotice("");
     setPassword("");
     setConfirmPassword("");
     setAuthModalOpen(true);
@@ -432,6 +436,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
   async function handleAuthSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setNotice("");
     if (authMode === "register" && password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
@@ -451,32 +456,20 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
       clearTimeout(timeoutId);
 
       const text = await response.text();
-      let data: { user?: AuthUser; error?: string; mfaRequired?: boolean } = {};
+      let data: { user?: AuthUser; error?: string; message?: string; mfaRequired?: boolean } = {};
       try {
-        data = text ? (JSON.parse(text) as { user?: AuthUser; error?: string }) : {};
+        data = text ? (JSON.parse(text) as typeof data) : {};
       } catch {
         throw new Error("Server returned an invalid response. Please try again.");
       }
 
-      // Seamless Auto-Recovery: if user registers but the account already exists, auto sign-in!
-      if (!response.ok && authMode === "register" && (response.status === 409 || data.error?.toLowerCase().includes("already exists"))) {
-        try {
-          const loginRes = await fetch("/api/auth/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password }),
-          });
-          const loginData = await loginRes.json().catch(() => null);
-          if (loginRes.ok && loginData?.user) {
-            setAuthModalOpen(false);
-            onAuthenticated(loginData.user);
-            return;
-          }
-        } catch {
-          // Fall through to standard error prompt
-        }
+      // Signup never signs in directly (see the register route): show its reply and move to sign-in.
+      if (authMode === "register" && response.ok) {
+        setNotice(data.message ?? "Sign in to continue.");
+        setPassword("");
+        setConfirmPassword("");
         setAuthMode("login");
-        throw new Error("An account with this email already exists. Please verify your password to sign in.");
+        return;
       }
 
       if (data.mfaRequired) {
@@ -525,47 +518,36 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-slate-900 leading-[1.12]">
-                Turn Complex Engineering Specs into Pipeline-Generating Search Rankings.
+                Industrial SEO &amp; AEO for Equipment Manufacturers
               </h1>
 
               <p className="text-base sm:text-lg text-slate-600 leading-relaxed font-normal">
-                Every page passes 8 automated QA checks and a human engineer review before publishing.
-                ForgeFlow eliminates the zero-volume keyword trap for equipment manufacturers with pre-built vertical taxonomies across 7 heavy sectors, closed-loop
-                QA enforcement, and native AEO schema for <strong className="text-slate-800 font-semibold">Google AI Overviews, ChatGPT, and Perplexity</strong>.
+                Turn engineering specs into engineer-reviewed pages that rank on Google and get cited by{" "}
+                <strong className="text-slate-800 font-semibold">AI Overviews, ChatGPT and Perplexity</strong>. One monthly subscription.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <a
-                  href="#live-article-preview"
+                  href="#pricing"
                   className="px-6 py-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold shadow-md shadow-sky-600/25 transition cursor-pointer flex items-center gap-2"
                 >
-                  <span>See Live Article Example</span>
+                  <span>View Subscription Plans</span>
                   <span className="text-sky-200 text-base">↓</span>
                 </a>
                 <button
                   type="button"
-                  onClick={() => {
-                    setPilotSubmitted(false);
-                    setPilotModalOpen(true);
-                  }}
-                  className="px-6 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-md shadow-emerald-600/25 transition cursor-pointer flex items-center gap-2"
+                  onClick={() => setSampleArticleModalOpen(true)}
+                  className="px-6 py-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-sm font-bold transition cursor-pointer"
                 >
-                  <span>Apply for Pilot</span>
-                  <span className="text-emerald-200 text-base">&rarr;</span>
+                  See a Sample Page
                 </button>
                 <button
                   type="button"
                   onClick={() => { setDemoSubmitted(false); setDemoModalOpen(true); }}
-                  className="px-4 py-3.5 text-xs font-bold text-sky-700 hover:text-sky-800 hover:underline cursor-pointer"
+                  className="px-2 py-3.5 text-xs font-bold text-sky-700 hover:text-sky-800 hover:underline cursor-pointer"
                 >
-                  Book a Walkthrough &rarr;
+                  Book a Demo &rarr;
                 </button>
-                <a
-                  href="#taxonomies"
-                  className="px-3 py-3.5 text-xs font-bold text-slate-500 hover:text-slate-700"
-                >
-                  Explore 7 Taxonomies ↓
-                </a>
               </div>
 
               <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-slate-200 text-xs text-slate-500 font-medium">
@@ -616,7 +598,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                       onClick={() => setHeroPreviewTab(t.id as typeof heroPreviewTab)}
                       className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
                         heroPreviewTab === t.id
-                          ? "bg-slate-900 text-white"
+                          ? "bg-sky-600 text-white"
                           : "text-slate-500 hover:bg-slate-100"
                       }`}
                     >
@@ -685,8 +667,8 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 )}
 
                 {heroPreviewTab === "schema" && (
-                  <div className="p-3 rounded-xl bg-slate-900 text-slate-200 font-mono text-[10px] leading-relaxed overflow-x-auto space-y-1 animate-in fade-in duration-100">
-                    <div className="text-emerald-400">{"// Deterministic Schema.org Injection"}</div>
+                  <div className="p-3 rounded-xl bg-white text-slate-800 font-mono text-[10px] leading-relaxed overflow-x-auto space-y-1 animate-in fade-in duration-100">
+                    <div className="text-emerald-700">{"// Deterministic Schema.org Injection"}</div>
                     <div>{`{`}</div>
                     <div className="pl-3">{`"@context": "https://schema.org",`}</div>
                     <div className="pl-3">{`"@type": "TechArticle",`}</div>
@@ -730,92 +712,6 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
         </div>
       </section>
 
-      {/* HONEST TRUST SIGNALS & PILOT STATUS BANNER */}
-      <section className="py-10 bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono font-bold">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Pilot Program Open for Equipment Manufacturers</span>
-              </div>
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                Built with Engineer Review in the Loop
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                Industrial equipment purchasing carries severe liability and strict performance warranties.
-                ForgeFlow never publishes unvetted AI copy. Every technical page passes 8 automated structural QA gates
-                and requires sign-off from a credentialed applications engineer before publishing.
-              </p>
-              <div className="flex flex-wrap gap-4 pt-1 text-xs font-mono text-slate-700">
-                <span className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-700"></span> Pre-built taxonomies across 7 heavy sectors</span>
-                <span className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-700"></span> Grounded in ASME, ASHRAE, ISO, and 3-A standards</span>
-                <span className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-700"></span> Deterministic schema for Google AI Overviews &amp; Perplexity</span>
-              </div>
-            </div>
-
-            {/* Real Pilot Case Study Teardown */}
-            <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-3.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-800">
-                    Industrial Pilot Teardown
-                  </span>
-                  <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                    Sample
-                  </span>
-                </div>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-sky-50 text-sky-800 border border-sky-200">
-                  HVAC Commercial RTU
-                </span>
-              </div>
-              <div className="space-y-1.5">
-                <h3 className="text-sm font-bold text-slate-900">
-                  Targeting Zero-Volume Compressor Failure Diagnostics
-                </h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Traditional agencies ignore <em>&ldquo;RTU scroll compressor suction liquid floodback&rdquo;</em> due to low search volume. Yet when facility managers encounter compressor lockup, they query AI Answer Engines for exact suction superheat tolerances.
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-[11px] font-mono pt-1">
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                  <span className="text-slate-400 block text-[10px]">Zero-Hallucination Gate</span>
-                  <span className="text-emerald-700 font-bold">ASHRAE 90.1 Specs</span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                  <span className="text-slate-400 block text-[10px] flex items-center justify-between">
-                    <span>AEO Architecture</span>
-                    <span className="text-[9px] text-amber-700 font-bold">Illustrative</span>
-                  </span>
-                  <span className="text-sky-700 font-bold">Built to be Citable by Perplexity</span>
-                </div>
-              </div>
-              <div className="pt-2 flex items-center justify-between border-t border-slate-100 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setSampleArticleModalOpen(true)}
-                  className="font-bold text-sky-600 hover:text-sky-700 hover:underline cursor-pointer flex items-center gap-1"
-                >
-                  <span>Inspect Verified Article Specimen</span>
-                  <span>→</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPilotSubmitted(false);
-                    setPilotModalOpen(true);
-                  }}
-                  className="font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
-                >
-                  Apply for Pilot Cohort →
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* 3. OXMAINT-STYLE TABBED FEATURE SHOWCASE */}
       <section id="platform-suite" className="py-20 bg-slate-50 border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
@@ -827,7 +723,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
               One Unified Platform for Engineering Search Dominance
             </h2>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Automate and govern your entire digital engineering authority and Answer Engine presence with deterministic precision.
+              Plan, check and publish industrial content from one place.
             </p>
           </div>
 
@@ -889,7 +785,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                     <button
                       type="button"
                       onClick={() => openAuth("register")}
-                      className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition cursor-pointer"
+                      className="px-5 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-700 transition cursor-pointer"
                     >
                       Explore Taxonomy Generator →
                     </button>
@@ -939,7 +835,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                     <button
                       type="button"
                       onClick={() => openAuth("register")}
-                      className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition cursor-pointer"
+                      className="px-5 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-700 transition cursor-pointer"
                     >
                       Try QA Split-View Editor →
                     </button>
@@ -999,15 +895,15 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                     <button
                       type="button"
                       onClick={() => openAuth("register")}
-                      className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition cursor-pointer"
+                      className="px-5 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-bold hover:bg-sky-700 transition cursor-pointer"
                     >
                       Inspect Schema Generator →
                     </button>
                   </div>
                 </div>
-                <div className="lg:col-span-5 bg-slate-900 p-5 rounded-2xl text-slate-200 font-mono text-[11px] space-y-2">
-                  <div className="text-purple-400 font-bold">{"// Multi-Entity JSON-LD Graph"}</div>
-                  <pre className="text-[10px] text-slate-300 leading-relaxed overflow-x-auto">
+                <div className="lg:col-span-5 bg-white p-5 rounded-2xl text-slate-800 font-mono text-[11px] space-y-2">
+                  <div className="text-purple-700 font-bold">{"// Multi-Entity JSON-LD Graph"}</div>
+                  <pre className="text-[10px] text-slate-600 leading-relaxed overflow-x-auto">
 {`{
   "@context": "https://schema.org",
   "@graph": [
@@ -1135,12 +1031,12 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                     Measure Real Pipeline Value, Not Just Vanity Traffic
                   </h3>
                   <p className="text-sm text-slate-600 leading-relaxed">
-                    Standard SEO dashboards celebrate 100,000 visitors who never buy. ForgeFlow tracks the 15 plant managers searching for emergency troubleshooting who represent $250k+ purchase orders.
+                    Standard SEO dashboards celebrate 100,000 visitors who never buy. ForgeFlow focuses on the few plant managers searching for emergency troubleshooting who are close to buying.
                   </p>
                   <div className="space-y-2 pt-2 text-xs text-slate-700">
                     <div className="flex items-center gap-2">
                       <span className="css-icon-check text-emerald-600"></span>
-                      <span>Answer Engine Citation Tracker: monitor ChatGPT, Claude, and Perplexity indexation.</span>
+                      <span>Website enquiry capture: see which requests your pages bring in.</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="css-icon-check text-emerald-600"></span>
@@ -1186,7 +1082,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
               Pre-Built Taxonomies for 7 Industrial Sectors
             </h2>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Never start from a blank prompt. ForgeFlow ships with deeply indexed equipment types, failure modes, and industry standards ready out of the box.
+              Ready-made equipment types, failure modes and standards.
             </p>
           </div>
 
@@ -1198,7 +1094,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 onClick={() => setActiveVerticalIndex(idx)}
                 className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                   activeVerticalIndex === idx
-                    ? "bg-slate-900 text-white shadow-sm"
+                    ? "bg-sky-600 text-white shadow-sm"
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
@@ -1267,7 +1163,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 <button
                   type="button"
                   onClick={() => openAuth("register")}
-                  className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition cursor-pointer"
                 >
                   Generate Slices For This Vertical →
                 </button>
@@ -1425,47 +1321,47 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
               </div>
 
               {/* Output Result Card & Transparent Formula */}
-              <div className="lg:col-span-5 bg-gradient-to-br from-slate-900 to-slate-950 p-6 rounded-2xl text-white shadow-xl space-y-5">
+              <div className="lg:col-span-5 bg-gradient-to-br from-white to-white p-6 rounded-2xl text-slate-900 shadow-xl space-y-5">
                 <div>
-                  <div className="text-[10px] font-mono font-bold text-sky-400 uppercase tracking-wider">
+                  <div className="text-[10px] font-mono font-bold text-sky-700 uppercase tracking-wider">
                     Transparent Projected Pipeline
                   </div>
-                  <div className="text-3xl font-black font-mono text-white mt-1" suppressHydrationWarning>
+                  <div className="text-3xl font-black font-mono text-slate-900 mt-1" suppressHydrationWarning>
                     ${estimatedAnnualPipeline.toLocaleString("en-US")}
                   </div>
-                  <div className="text-xs text-slate-400 mt-0.5">
+                  <div className="text-xs text-slate-500 mt-0.5">
                     Estimated annual pipeline value generated
                   </div>
                 </div>
 
-                <div className="space-y-2 border-t border-slate-800 pt-4 text-xs font-mono">
-                  <div className="flex justify-between text-slate-300">
-                    <span className="text-slate-400">Annual Impressions:</span>
-                    <span className="font-bold text-white" suppressHydrationWarning>{annualImpressions.toLocaleString("en-US")}</span>
+                <div className="space-y-2 border-t border-slate-200 pt-4 text-xs font-mono">
+                  <div className="flex justify-between text-slate-600">
+                    <span className="text-slate-500">Annual Impressions:</span>
+                    <span className="font-bold text-slate-900" suppressHydrationWarning>{annualImpressions.toLocaleString("en-US")}</span>
                   </div>
-                  <div className="flex justify-between text-slate-300">
-                    <span className="text-slate-400">Target Organic Clicks:</span>
-                    <span className="font-bold text-sky-400" suppressHydrationWarning>{annualClicks.toLocaleString("en-US")}</span>
+                  <div className="flex justify-between text-slate-600">
+                    <span className="text-slate-500">Target Organic Clicks:</span>
+                    <span className="font-bold text-sky-700" suppressHydrationWarning>{annualClicks.toLocaleString("en-US")}</span>
                   </div>
-                  <div className="flex justify-between text-slate-300">
-                    <span className="text-slate-400">Qualified RFQ Inquiries:</span>
-                    <span className="font-bold text-emerald-400" suppressHydrationWarning>{annualLeads.toLocaleString("en-US")}</span>
+                  <div className="flex justify-between text-slate-600">
+                    <span className="text-slate-500">Qualified RFQ Inquiries:</span>
+                    <span className="font-bold text-emerald-700" suppressHydrationWarning>{annualLeads.toLocaleString("en-US")}</span>
                   </div>
-                  <div className="flex justify-between text-slate-300">
-                    <span className="text-slate-400">Projected Closed Deals:</span>
-                    <span className="font-bold text-purple-400" suppressHydrationWarning>{annualClosedDeals.toLocaleString("en-US")}</span>
+                  <div className="flex justify-between text-slate-600">
+                    <span className="text-slate-500">Projected Closed Deals:</span>
+                    <span className="font-bold text-purple-700" suppressHydrationWarning>{annualClosedDeals.toLocaleString("en-US")}</span>
                   </div>
                 </div>
 
                 {/* Step-by-Step Formula Box */}
-                <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 text-[10px] font-mono text-slate-300 space-y-1">
-                  <div className="text-sky-400 font-bold uppercase">Formula:</div>
+                <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 text-[10px] font-mono text-slate-600 space-y-1">
+                  <div className="text-sky-700 font-bold uppercase">Formula:</div>
                   <div className="leading-relaxed" suppressHydrationWarning>
                     {calcPages} pages &times; {calcSearches} searches/mo &times; 12 mo &times; {calcCtr}% CTR &times; {calcLeadConv}% conv &times; {calcCloseRate}% close &times; ${calcAvgDeal.toLocaleString("en-US")} ACV
                   </div>
                 </div>
 
-                <div className="text-[11px] text-amber-300/90 italic border-l-2 border-amber-400/60 pl-2">
+                <div className="text-[11px] text-amber-700 italic border-l-2 border-amber-400/60 pl-2">
                   * Illustrative estimate, not a guarantee. Actual search volumes, CTR, and conversion rates depend on vertical competitiveness and domain authority.
                 </div>
 
@@ -1482,97 +1378,6 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
         </div>
       </section>
 
-      {/* 6. THE 8-STEP INDUSTRIAL WORKFLOW */}
-      <section id="workflow" className="py-20 bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          <div className="text-center max-w-3xl mx-auto space-y-3">
-            <span className="text-xs font-mono uppercase tracking-wider font-bold text-sky-700 bg-sky-50 px-3 py-1 rounded-full border border-sky-200">
-              The 8-Step Lifecycle
-            </span>
-            <h2 className="text-3xl font-black text-slate-900 tracking-tight">
-              From Plant Taxonomy to Verified Search Pipeline
-            </h2>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              ForgeFlow operates as a deterministic factory for B2B engineering content. Every page advances through an unbroken 8-step closed-loop quality protocol.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              {
-                step: "01",
-                role: "CLIENT ACTION",
-                title: "Client Sign-up",
-                desc: "Configure dedicated enterprise workspace, verified corporate domain, equipment taxonomy, and compliance bounds.",
-                badgeColor: "bg-emerald-50 text-emerald-800 border-emerald-200",
-              },
-              {
-                step: "02",
-                role: "SYSTEM/AI ACTION",
-                title: "Topic Suggestions",
-                desc: "Auto-generate high-intent technical topics from pre-built vertical matrices crossing equipment, failure modes, and OEM specs.",
-                badgeColor: "bg-purple-50 text-purple-800 border-purple-200",
-              },
-              {
-                step: "03",
-                role: "CLIENT ACTION",
-                title: "Client Approves Topics",
-                desc: "Review suggested slices, adjust engineering tolerances, and approve target topic batches with estimated pipeline values.",
-                badgeColor: "bg-emerald-50 text-emerald-800 border-emerald-200",
-              },
-              {
-                step: "04",
-                role: "SYSTEM/AI ACTION",
-                title: "AI Generates Pages",
-                desc: "Draft root cause analyses, diagnostic verification protocols, concise engineering FAQs, and multi-entity JSON-LD schemas.",
-                badgeColor: "bg-purple-50 text-purple-800 border-purple-200",
-              },
-              {
-                step: "05",
-                role: "SYSTEM/AI ACTION",
-                title: "Validate & Auto-Patch",
-                desc: "Closed-loop QA verifies word count, gates fluff, checks link allowlists, and automatically patches technical CTA cards.",
-                badgeColor: "bg-purple-50 text-purple-800 border-purple-200",
-              },
-              {
-                step: "06",
-                role: "CLIENT ACTION (↺ LOOP)",
-                title: "Human Review",
-                desc: "Application engineers review QA strip. Approvals advance to publishing; changes requested route automatically back to AI.",
-                badgeColor: "bg-emerald-50 text-emerald-800 border-emerald-200",
-              },
-              {
-                step: "07",
-                role: "SYSTEM/AI ACTION",
-                title: "Publish or Export",
-                desc: "Deploy clean semantic HTML, direct Webflow/WordPress CMS sync, or trigger automated webhooks into your headless CMS.",
-                badgeColor: "bg-purple-50 text-purple-800 border-purple-200",
-              },
-              {
-                step: "08",
-                role: "OUTPUT & CITATION",
-                title: "Track Results",
-                desc: "Monitor Answer Engine Optimization (ChatGPT, Perplexity citations), Google Search Console impressions, and RFQ conversions.",
-                badgeColor: "bg-amber-50 text-amber-800 border-amber-200",
-              },
-            ].map((item) => (
-              <div key={item.step} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 shadow-xs space-y-3 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-lg font-black text-slate-900">{item.step}</span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${item.badgeColor}`}>
-                      {item.role}
-                    </span>
-                  </div>
-                  <h3 className="text-base font-bold text-slate-900 mt-2">{item.title}</h3>
-                  <p className="text-xs text-slate-500 leading-relaxed mt-1">{item.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* 7. COMPARISON TABLE: BIG IMPACT HEADING */}
       <section className="py-20 bg-slate-50 border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
@@ -1584,7 +1389,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
               Engineered for Industrial Reality, <span className="text-indigo-600">Not Generic Marketing.</span>
             </h2>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl mx-auto font-normal">
-              Compare how ForgeFlow&apos;s deterministic engine outperforms traditional SEO agencies and generic LLM writing tools on real engineering specs.
+              ForgeFlow compared with SEO agencies and generic AI writers.
             </p>
           </div>
 
@@ -1631,7 +1436,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 </tr>
                 <tr>
                   <td className="p-4 font-bold text-slate-900">Monthly Cost Structure</td>
-                  <td className="p-4 font-semibold text-indigo-900 bg-indigo-50/40">$199 Pilot, $399 Growth, $799 Fleet / month</td>
+                  <td className="p-4 font-semibold text-indigo-900 bg-indigo-50/40">From $799 / month (annual billing)</td>
                   <td className="p-4 text-slate-600">$20 – $100/mo (raw tool without domain taxonomy or QA)</td>
                   <td className="p-4 text-slate-600">$5,000 – $15,000/mo agency retainer</td>
                 </tr>
@@ -1642,17 +1447,17 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
       </section>
 
       {/* 9. INTERACTIVE LIVE AI SEARCH SIMULATOR (10X INTERACTIVE UPGRADE) */}
-      <section id="ai-simulator" className="py-20 bg-slate-900 text-white border-b border-slate-800">
+      <section id="ai-simulator" className="py-20 bg-white text-slate-900 border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="text-center max-w-3xl mx-auto space-y-3">
-            <span className="text-xs font-mono uppercase tracking-wider font-bold text-sky-400 bg-sky-950/80 px-3 py-1 rounded-full border border-sky-800">
-              Interactive Live AI Search Simulator
+            <span className="text-xs font-mono uppercase tracking-wider font-bold text-sky-700 bg-sky-50 px-3 py-1 rounded-full border border-sky-200">
+              Illustration with sample answers
             </span>
             <h2 className="text-3xl sm:text-4xl font-black tracking-tight font-humanist">
-              Test How AI Engines Cite Your Technical Specifications
+              How an AI Engine Might Cite Your Specifications
             </h2>
-            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-2xl mx-auto">
-              Choose an industrial failure mode and toggle between Google AI Overviews, Perplexity Pro, and ChatGPT Search to see exactly how ForgeFlow&apos;s verified 45-word capsules are synthesized into top citation cards.
+            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed max-w-2xl mx-auto">
+              Pick a failure mode to see an example. These are not live results.
             </p>
 
             {/* Scenario Selector Pills */}
@@ -1668,12 +1473,12 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                     className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
                       isActive
                         ? "bg-sky-600 text-white shadow-md shadow-sky-600/30"
-                        : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
                     }`}
                   >
                     <span>{sc.name}</span>
                     <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${
-                      isActive ? "bg-sky-800 text-sky-100" : "bg-slate-700 text-slate-400"
+                      isActive ? "bg-sky-800 text-sky-100" : "bg-slate-100 text-slate-500"
                     }`}>
                       {sc.badge}
                     </span>
@@ -1684,23 +1489,23 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
           </div>
 
           {/* Simulator Console Canvas */}
-          <div className="max-w-4xl mx-auto bg-slate-950 rounded-3xl border border-slate-800 shadow-2xl overflow-hidden">
+          <div className="max-w-4xl mx-auto bg-slate-50 rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
             {/* Simulator Top Engine Bar */}
-            <div className="p-3 sm:px-6 sm:py-3.5 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="p-3 sm:px-6 sm:py-3.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span className="text-[11px] font-mono font-bold text-slate-300 uppercase tracking-wider">
+                <span className="text-[11px] font-mono font-bold text-slate-600 uppercase tracking-wider">
                   Live Engine Perspective:
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 p-1 bg-slate-950 rounded-xl border border-slate-800 text-xs">
+              <div className="flex items-center gap-1.5 p-1 bg-slate-50 rounded-xl border border-slate-200 text-xs">
                 <button
                   type="button"
                   onClick={() => setSimulatorEngine("google")}
                   className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer text-[11px] ${
                     simulatorEngine === "google"
                       ? "bg-sky-600 text-white shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
+                      : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   Google AI Overviews
@@ -1711,7 +1516,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                   className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer text-[11px] ${
                     simulatorEngine === "perplexity"
                       ? "bg-cyan-600 text-white shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
+                      : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   Perplexity Pro Matrix
@@ -1722,7 +1527,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                   className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer text-[11px] ${
                     simulatorEngine === "chatgpt"
                       ? "bg-emerald-600 text-white shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
+                      : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   ChatGPT Search Direct
@@ -1731,12 +1536,12 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
             </div>
 
             {/* Simulated Search Prompt Bar */}
-            <div className="p-4 sm:p-5 bg-slate-900/40 border-b border-slate-800/80 flex items-center gap-3">
-              <span className="css-icon-search text-slate-400 shrink-0"></span>
-              <div className="flex-1 font-mono text-xs sm:text-sm text-slate-200 truncate">
+            <div className="p-4 sm:p-5 bg-white border-b border-slate-200 flex items-center gap-3">
+              <span className="css-icon-search text-slate-500 shrink-0"></span>
+              <div className="flex-1 font-mono text-xs sm:text-sm text-slate-800 truncate">
                 {simulatorScenarios[simulatorScenario].query}
               </div>
-              <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800 shrink-0 hidden sm:inline">
+              <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 shrink-0 hidden sm:inline">
                 Verified Intent
               </span>
             </div>
@@ -1748,19 +1553,19 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 <div className="space-y-4 animate-in fade-in duration-200">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-sky-500/20 text-sky-400 border border-sky-500/40">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-sky-500/20 text-sky-700 border border-sky-500/40">
                         AI Overview
                       </span>
-                      <span className="text-xs text-slate-400 font-mono">
+                      <span className="text-xs text-slate-500 font-mono">
                         Multi-Source Grounding Synthesis
                       </span>
                     </div>
-                    <span className="text-xs font-mono font-bold text-emerald-400">
+                    <span className="text-xs font-mono font-bold text-emerald-700">
                       {simulatorScenarios[simulatorScenario].googleOverview.confidence}
                     </span>
                   </div>
 
-                  <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 text-slate-200 text-xs sm:text-sm leading-relaxed font-sans shadow-inner">
+                  <div className="p-5 rounded-2xl bg-white border border-slate-200 text-slate-800 text-xs sm:text-sm leading-relaxed font-sans shadow-inner">
                     <p>{simulatorScenarios[simulatorScenario].googleOverview.capsule}</p>
                   </div>
 
@@ -1769,7 +1574,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                     {simulatorScenarios[simulatorScenario].googleOverview.sources.map((src, i) => (
                       <span
                         key={src.name}
-                        className="px-2.5 py-1 rounded-lg bg-slate-800 text-sky-300 border border-slate-700 flex items-center gap-1.5"
+                        className="px-2.5 py-1 rounded-lg bg-slate-100 text-sky-700 border border-slate-200 flex items-center gap-1.5"
                       >
                         <span className="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
                         <span>[{i + 1}] {src.name}</span>
@@ -1784,38 +1589,38 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 <div className="space-y-4 animate-in fade-in duration-200">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-700 border border-cyan-500/40">
                         Perplexity Pro Answer
                       </span>
-                      <span className="text-xs text-slate-400 font-mono">
+                      <span className="text-xs text-slate-500 font-mono">
                         Comparative Tolerance Table
                       </span>
                     </div>
-                    <span className="text-xs font-mono font-bold text-cyan-400">
+                    <span className="text-xs font-mono font-bold text-cyan-700">
                       2 Authoritative Sources
                     </span>
                   </div>
 
-                  <p className="text-xs text-slate-300 leading-relaxed">
+                  <p className="text-xs text-slate-600 leading-relaxed">
                     {simulatorScenarios[simulatorScenario].perplexity.summary}
                   </p>
 
-                  <div className="rounded-2xl border border-slate-800 overflow-x-auto bg-slate-900">
+                  <div className="rounded-2xl border border-slate-200 overflow-x-auto bg-white">
                     <table className="w-full text-left text-xs font-mono min-w-[480px]">
                       <thead>
-                        <tr className="border-b border-slate-800 bg-slate-950 text-slate-400 text-[10px] uppercase">
+                        <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 text-[10px] uppercase">
                           <th className="py-2.5 px-4">Parameter</th>
-                          <th className="py-2.5 px-4 text-emerald-400">Your Certified Spec</th>
+                          <th className="py-2.5 px-4 text-emerald-700">Your Certified Spec</th>
                           <th className="py-2.5 px-4">Governing Standard</th>
                           <th className="py-2.5 px-4 text-slate-500">Generic Competitor</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800/80">
+                      <tbody className="divide-y divide-slate-200">
                         {simulatorScenarios[simulatorScenario].perplexity.table.map((row) => (
-                          <tr key={row.param} className="hover:bg-slate-800/40">
-                            <td className="py-2 px-4 text-slate-300 font-semibold">{row.param}</td>
-                            <td className="py-2 px-4 text-emerald-400 font-bold">{row.certified}</td>
-                            <td className="py-2 px-4 text-slate-400">{row.standard}</td>
+                          <tr key={row.param} className="hover:bg-slate-100">
+                            <td className="py-2 px-4 text-slate-600 font-semibold">{row.param}</td>
+                            <td className="py-2 px-4 text-emerald-700 font-bold">{row.certified}</td>
+                            <td className="py-2 px-4 text-slate-500">{row.standard}</td>
                             <td className="py-2 px-4 text-slate-600 line-through">{row.competitor}</td>
                           </tr>
                         ))}
@@ -1830,30 +1635,30 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 <div className="space-y-4 animate-in fade-in duration-200">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-700 border border-emerald-500/40">
                         ChatGPT Search Direct Quote
                       </span>
-                      <span className="text-xs text-slate-400 font-mono">
+                      <span className="text-xs text-slate-500 font-mono">
                         Conversational Attribution
                       </span>
                     </div>
-                    <span className="text-xs font-mono font-bold text-emerald-400">
+                    <span className="text-xs font-mono font-bold text-emerald-700">
                       Direct Attributed Answer
                     </span>
                   </div>
 
-                  <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-xs sm:text-sm text-slate-200 leading-relaxed font-sans italic border-l-4 border-l-emerald-500">
+                  <div className="p-4 rounded-2xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-800 leading-relaxed font-sans italic border-l-4 border-l-emerald-500">
                     {simulatorScenarios[simulatorScenario].chatgpt.directQuote}
                   </div>
 
-                  <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-xs space-y-2">
-                    <span className="font-mono text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">
+                  <div className="p-4 rounded-xl bg-white border border-slate-200 text-xs space-y-2">
+                    <span className="font-mono text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">
                       Recommended Engineering SOP Steps:
                     </span>
-                    <ul className="space-y-1.5 text-slate-300">
+                    <ul className="space-y-1.5 text-slate-600">
                       {simulatorScenarios[simulatorScenario].chatgpt.keyActions.map((step) => (
                         <li key={step} className="flex items-start gap-2">
-                          <span className="css-icon-check text-emerald-400 shrink-0 mt-0.5"></span>
+                          <span className="css-icon-check text-emerald-700 shrink-0 mt-0.5"></span>
                           <span>{step}</span>
                         </li>
                       ))}
@@ -1864,16 +1669,16 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
             </div>
 
             {/* Bottom Proof Strip */}
-            <div className="p-4 bg-slate-900/80 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-slate-400">
+            <div className="p-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-slate-500">
               <div className="flex items-center gap-2">
-                <span className="text-emerald-400 font-bold">&check;</span>
+                <span className="css-icon-check text-emerald-700"></span>
                 <span>Zero Hallucination Verified</span>
                 <span>&bull;</span>
                 <span>Governing Standard: {simulatorScenarios[simulatorScenario].specTitle.split("•")[0]}</span>
               </div>
               <Link
-                href="/features#serp-simulator"
-                className="text-sky-400 hover:text-sky-300 font-bold flex items-center gap-1"
+                href="/features"
+                className="text-sky-700 hover:text-sky-700 font-bold flex items-center gap-1"
               >
                 <span>Read Simulator Architecture</span>
                 <span>&rarr;</span>
@@ -1883,42 +1688,73 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
         </div>
       </section>
 
-      {/* 9B. TRANSPARENT PRICING TEASER BANNER (DEDICATED PRICING PAGE LINK) */}
-      <section className="py-16 bg-white border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="p-8 sm:p-10 rounded-3xl bg-gradient-to-r from-sky-50 via-slate-50 to-indigo-50 border border-sky-200/80 flex flex-col md:flex-row items-center justify-between gap-6 shadow-xs">
-            <div className="space-y-2 max-w-2xl">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono font-bold uppercase tracking-wider text-sky-700 bg-sky-100 px-2.5 py-0.5 rounded-full">
-                  Predictable Industrial Pricing
-                </span>
-                <span className="text-xs font-mono text-emerald-800 font-bold bg-emerald-100 px-2 py-0.5 rounded-full">
-                  Save 20% on Annual
-                </span>
-              </div>
-              <h3 className="text-2xl sm:text-3xl font-black text-slate-900 font-humanist">
-                Plans Starting at $199/mo for Equipment OEMs
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Fixed predictable subscription tiers with zero token overages. Includes pre-built industrial taxonomies, deterministic QA validation, 3D CAD inspector, and native AEO schema syndication.
-              </p>
-            </div>
-            <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0">
-              <Link
-                href="/pricing"
-                className="px-6 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold uppercase tracking-wider transition shadow-md shadow-sky-600/20 text-center cursor-pointer"
-              >
-                Explore Plans &amp; Calculate ROI &rarr;
-              </Link>
-              <button
-                type="button"
-                onClick={() => openAuth("register")}
-                className="px-5 py-3 rounded-xl border border-slate-300 hover:bg-white text-slate-700 text-xs font-bold transition text-center cursor-pointer"
-              >
-                Start 14-Day Pilot
-              </button>
+      {/* 9B. SUBSCRIPTION PLANS (prices match /pricing and lib/billing.ts) */}
+      <section id="pricing" className="py-16 sm:py-20 bg-white border-b border-slate-200">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="text-center space-y-4">
+            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">Industrial SEO Subscription Plans</h2>
+            <p className="text-sm text-slate-600">Fixed monthly price per verified page volume. No token overages.</p>
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1" role="group" aria-label="Billing cycle">
+              {(["annual", "monthly"] as const).map((cycle) => (
+                <button
+                  key={cycle}
+                  type="button"
+                  aria-pressed={pricingBilling === cycle}
+                  onClick={() => setPricingBilling(cycle)}
+                  className={`rounded-lg px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                    pricingBilling === cycle ? "bg-white text-sky-700 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {cycle === "annual" ? "Annual (save more)" : "Monthly"}
+                </button>
+              ))}
             </div>
           </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+            {PLANS.map((plan) => (
+              <div
+                key={plan.name}
+                className={`relative flex flex-col rounded-3xl border bg-white p-6 sm:p-7 card-interactive ${
+                  plan.id === "growth" ? "border-sky-500 shadow-lg shadow-sky-600/10" : "border-slate-200 shadow-xs"
+                }`}
+              >
+                {plan.id === "growth" && (
+                  <span className="absolute -top-3 left-6 rounded-full bg-sky-600 px-3 py-1 text-[11px] font-bold text-white">Most popular</span>
+                )}
+                <h3 className="text-base font-bold text-slate-900">{plan.name}</h3>
+                <div className="mt-3 flex items-baseline gap-1">
+                  <span className="text-4xl font-black text-slate-900">
+                    ${(pricingBilling === "annual" ? plan.annual : plan.monthly).toLocaleString("en-US")}
+                  </span>
+                  <span className="text-sm text-slate-500">/month</span>
+                </div>
+                <p className="text-xs text-slate-500">{pricingBilling === "annual" ? "Billed annually" : "Billed month-to-month"}</p>
+                <p className="mt-4 text-sm font-semibold text-slate-800">{pagesLabel(plan.pageLimit)}</p>
+                <ul className="mt-3 mb-6 space-y-2 text-sm text-slate-600">
+                  {PLAN_POINTS[plan.id].map((point) => (
+                    <li key={point} className="flex items-center gap-2">
+                      <span className="css-icon-check text-emerald-600"></span>
+                      {point}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => openAuth("register")}
+                  className={`mt-auto w-full rounded-xl py-3 text-sm font-bold transition cursor-pointer ${
+                    plan.id === "growth" ? "bg-sky-600 text-white hover:bg-sky-500" : "border border-slate-300 text-slate-800 hover:bg-slate-50"
+                  }`}
+                >
+                  Create free account
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-center text-sm">
+            <Link href="/pricing" className="font-bold text-sky-700 hover:underline">Compare all plan features &rarr;</Link>
+          </p>
         </div>
       </section>
 
@@ -1933,7 +1769,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
               How Application Engineers Review Every Page
             </h2>
             <p className="text-sm text-slate-600 leading-relaxed">
-              AI generates the first technical pass. Licensed application engineers verify specifications, operating limits, and regulatory codes before a single word goes live. Unreviewed pages are strictly blocked from publishing.
+              Licensed application engineers check every specification before a page goes live.
             </p>
           </div>
 
@@ -1990,34 +1826,34 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
             </div>
 
             {/* Right: Mock Reviewer Sign-Off Box */}
-            <div className="lg:col-span-5 bg-gradient-to-br from-slate-900 to-slate-950 p-6 rounded-2xl border border-slate-800 text-white shadow-xl space-y-5">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <span className="text-[10px] font-mono font-bold text-emerald-400 uppercase tracking-wider">
+            <div className="lg:col-span-5 bg-gradient-to-br from-white to-white p-6 rounded-2xl border border-slate-200 text-slate-900 shadow-xl space-y-5">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                <span className="text-[10px] font-mono font-bold text-emerald-700 uppercase tracking-wider">
                   Sample Engineering Sign-Off Seal
                 </span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-950 text-emerald-300 border border-emerald-800 font-bold">
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
                   VERIFIED
                 </span>
               </div>
 
               <div className="space-y-3">
                 <div className="flex items-start gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-xl shrink-0">
+                  <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-xl shrink-0">
                     <span className="css-icon-gear"></span>
                   </div>
                   <div>
-                    <div className="font-bold text-sm text-white">Lead Applications Engineer</div>
-                    <div className="text-xs text-sky-400 font-mono">PE, HVAC &amp; Commercial Refrigeration</div>
-                    <div className="text-[11px] text-slate-400">16+ years commercial chiller &amp; RTU diagnostics</div>
+                    <div className="font-bold text-sm text-slate-900">Lead Applications Engineer</div>
+                    <div className="text-xs text-sky-700 font-mono">PE, HVAC &amp; Commercial Refrigeration</div>
+                    <div className="text-[11px] text-slate-500">16+ years commercial chiller &amp; RTU diagnostics</div>
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-800/80 border border-slate-700/80 text-xs text-slate-300 leading-relaxed font-mono">
+                <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-600 leading-relaxed font-mono">
                   &ldquo;Verified operating limits for scroll and semi-hermetic RTU compressors. Confirmed 8°F to 14°F suction superheat band under steady load. All diagnostic steps compliant with ASHRAE 90.1.&rdquo;
                 </div>
 
-                <div className="p-3 rounded-xl border border-dashed border-slate-700 bg-slate-900/60 text-[10px] font-mono text-slate-400 space-y-1">
-                  <div className="text-slate-300 font-bold">Schema Metadata Injected:</div>
+                <div className="p-3 rounded-xl border border-dashed border-slate-200 bg-white text-[10px] font-mono text-slate-500 space-y-1">
+                  <div className="text-slate-600 font-bold">Schema Metadata Injected:</div>
                   <div>&bull; reviewedBy: Person (jobTitle: Lead Applications Engineer)</div>
                   <div>&bull; hasCredential: PE, ASHRAE Fellow</div>
                   <div>&bull; lastReviewed: 2026-03-15</div>
@@ -2045,7 +1881,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
             </span>
             <h2 className="text-3xl font-black text-slate-900 tracking-tight">Frequently Asked Questions</h2>
             <p className="text-xs text-slate-500">
-              Direct technical answers to common questions about industrial content generation, AEO, and engineering review.
+              Common questions about industrial SEO, AEO and engineering review.
             </p>
           </div>
 
@@ -2082,19 +1918,13 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 a: "Yes. On our Growth and Fleet plans, ForgeFlow features a Datasheet & Spec Ingestion engine. You can upload manufacturer PDF manuals, CSV product specification sheets, and internal diagnostic SOPs. Our taxonomy extractor maps your proprietary part numbers, torque specifications, operating envelopes, and OEM replacement kits into dedicated company-specific taxonomy matrices.",
               },
             ].map((faq) => (
-              <div key={faq.q} className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded border border-sky-100">
-                    {faq.category}
-                  </span>
-                </div>
-                <h3 className="font-bold text-slate-900 text-sm sm:text-base">
-                  {faq.q}
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal pt-1">
-                  {faq.a}
-                </p>
-              </div>
+              <details key={faq.q} className="group rounded-2xl border border-slate-200 bg-white shadow-2xs open:border-sky-300">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
+                  <h3 className="font-bold text-slate-900 text-sm sm:text-base">{faq.q}</h3>
+                  <span aria-hidden="true" className="css-icon-chevron-down shrink-0 text-sky-600 transition-transform group-open:rotate-[225deg]"></span>
+                </summary>
+                <p className="px-4 pb-4 sm:px-5 sm:pb-5 text-sm text-slate-600 leading-relaxed">{faq.a}</p>
+              </details>
             ))}
           </div>
         </div>
@@ -2114,8 +1944,8 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 Ready to Build an Engineer-Verified <span className="text-sky-600">Search Pipeline?</span>
               </h2>
               <p className="text-base sm:text-lg text-slate-600 leading-relaxed font-normal max-w-xl">
-                Replace generic marketing copy with engineer-reviewed, deterministic AEO content. Built for equipment manufacturers capturing high-intent zero-volume searches across 7 pre-built industrial sectors. Onboarding our Founding Pilot Cohort.
-              </p>
+              Engineer-reviewed pages for equipment manufacturers, by monthly subscription.
+            </p>
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 <button
                   type="button"
@@ -2139,9 +1969,9 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
             <div className="lg:col-span-5 flex flex-wrap sm:flex-nowrap items-center justify-center lg:justify-end gap-4 sm:gap-6 pt-4 lg:pt-0">
               {/* Card 1: Production Monitor */}
               <div className="w-full max-w-[260px] sm:w-[230px] rounded-2xl bg-white shadow-xl shadow-slate-300/40 border border-slate-200/80 overflow-hidden shrink-0">
-                <div className="bg-gradient-to-r from-slate-900 to-sky-950 px-4 py-3 text-white text-xs font-bold tracking-tight text-center sm:text-left flex items-center justify-between border-b border-sky-900/40">
+                <div className="bg-gradient-to-r from-white to-sky-50 px-4 py-3 text-slate-900 text-xs font-bold tracking-tight text-center sm:text-left flex items-center justify-between border-b border-sky-200">
                   <span className="flex items-center gap-1.5 font-mono">
-                    <span className="css-icon-bolt text-sky-400"></span>
+                    <span className="css-icon-bolt text-sky-700"></span>
                     <span>AEO Content Monitor</span>
                   </span>
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -2274,7 +2104,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 <button
                   type="button"
                   onClick={() => setDemoModalOpen(false)}
-                  className="mt-4 px-6 py-2.5 rounded-xl bg-slate-900 text-white font-bold text-xs"
+                  className="mt-4 px-6 py-2.5 rounded-xl bg-sky-600 text-white font-bold text-xs"
                 >
                   Done
                 </button>
@@ -2374,7 +2204,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
               <Image src="/logo-icon.png" alt="ForgeFlow" width={32} height={32} className="h-8 w-8 object-contain shrink-0" />
               <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-[10px] font-mono font-bold">
                 <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>
-                <span>SPECIAL 14-DAY PILOT INVITATION</span>
+                <span>FREE ACCOUNT</span>
               </div>
             </div>
 
@@ -2382,7 +2212,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
               Dominate Industrial AI Answer Engines in 2026
             </h3>
             <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-              Capture high-intent zero-volume queries before competitors. Deploy certified technical pages with 100% deterministic schema.
+              Capture high-intent zero-volume queries before competitors. Publish engineer-reviewed technical pages with structured data.
             </p>
 
             <form
@@ -2424,7 +2254,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 type="submit"
                 className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold uppercase tracking-wider shadow-md shadow-sky-600/25 transition cursor-pointer"
               >
-                Claim Free 14-Day Pilot Access →
+                Create free account →
               </button>
             </form>
 
@@ -2477,7 +2307,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                   <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
                     <strong className="text-slate-900 block text-xs">2. Multi-Tenant Cryptographic Isolation</strong>
                     <p className="text-slate-600">
-                      Every enterprise organization operates inside cryptographically isolated tenant boundaries. API integration tokens (Webflow, WordPress, HubSpot) and CMS webhook signing secrets are encrypted at rest using AES-256 GCM.
+                      Every enterprise organization operates inside a workspace separated by organization. API integration tokens (Webflow, WordPress, HubSpot) and CMS webhook signing secrets are encrypted at rest using AES-256 GCM.
                     </p>
                   </div>
                   <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
@@ -2606,7 +2436,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
               <button
                 type="button"
                 onClick={() => setLegalModal(null)}
-                className="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 transition cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-sky-600 text-white font-bold text-xs hover:bg-sky-700 transition cursor-pointer"
               >
                 Close Document
               </button>
@@ -2682,13 +2512,13 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
               </p>
 
               {/* Quick 1-Click Demo Console Access */}
-              <div className="p-3 rounded-xl bg-slate-900 text-white space-y-2 font-humanist border border-slate-800 shadow-xs">
+              <div className="p-3 rounded-xl bg-white text-slate-900 space-y-2 font-humanist border border-slate-200 shadow-xs">
                 <div className="flex items-center justify-between text-[10.5px] font-mono">
-                  <span className="text-slate-300 font-bold flex items-center gap-1.5">
+                  <span className="text-slate-600 font-bold flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                     Instant Live Demo Console
                   </span>
-                  <span className="text-emerald-400 font-bold text-[9.5px] bg-emerald-950/60 px-1.5 py-0.2 rounded border border-emerald-800/60">
+                  <span className="text-emerald-700 font-bold text-[9.5px] bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
                     Zero Setup
                   </span>
                 </div>
@@ -2719,7 +2549,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                   <span className="css-icon-bolt"></span>
                   <span>1-Click Launch Live Demo (Admin)</span>
                 </button>
-                <div className="flex items-center justify-between pt-0.5 text-[10px] text-slate-400">
+                <div className="flex items-center justify-between pt-0.5 text-[10px] text-slate-500">
                   <div className="flex items-center gap-1.5">
                     <span className="text-slate-500">Roles:</span>
                     <button
@@ -2744,7 +2574,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                           setBusy(false);
                         }
                       }}
-                      className="text-sky-300 hover:text-white underline cursor-pointer"
+                      className="text-sky-700 hover:text-slate-900 underline cursor-pointer"
                     >
                       Engineer Reviewer
                     </button>
@@ -2771,7 +2601,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                           setBusy(false);
                         }
                       }}
-                      className="text-sky-300 hover:text-white underline cursor-pointer"
+                      className="text-sky-700 hover:text-slate-900 underline cursor-pointer"
                     >
                       Content Author
                     </button>
@@ -2798,7 +2628,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                         setBusy(false);
                       }
                     }}
-                    className="text-emerald-400 hover:text-emerald-300 cursor-pointer font-bold"
+                    className="text-emerald-700 hover:text-emerald-700 cursor-pointer font-bold"
                   >
                     AccuDrive Demo
                   </button>
@@ -2906,21 +2736,13 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                   </div>
                 ) : null}
 
+                {notice ? (
+                  <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-800 font-medium">{notice}</p>
+                ) : null}
+
                 {error ? (
                   <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-2 text-xs text-red-700 font-medium space-y-1">
                     <p>{error}</p>
-                    {authMode === "register" && error.toLowerCase().includes("already exists") && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAuthMode("login");
-                          setError("");
-                        }}
-                        className="text-sky-700 font-bold underline hover:text-sky-900 cursor-pointer block text-[11px]"
-                      >
-                        Sign In to this workspace &rarr;
-                      </button>
-                    )}
                   </div>
                 ) : null}
 
@@ -3187,8 +3009,8 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
               </div>
 
               {/* JSON-LD Schema Snippet */}
-              <div className="p-4 rounded-xl bg-slate-900 text-slate-200 font-mono text-[10px] space-y-1">
-                <div className="text-emerald-400 font-bold">{"// Injected Schema.org TechArticle + reviewedBy Person Entity"}</div>
+              <div className="p-4 rounded-xl bg-white text-slate-800 font-mono text-[10px] space-y-1">
+                <div className="text-emerald-700 font-bold">{"// Injected Schema.org TechArticle + reviewedBy Person Entity"}</div>
                 <div>{`{`}</div>
                 <div className="pl-3">{`"@context": "https://schema.org",`}</div>
                 <div className="pl-3">{`"@type": "TechArticle",`}</div>
@@ -3256,10 +3078,11 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
               operatingSystem: "Web",
               description: "Programmatic SEO and Answer Engine Optimization (AEO) platform generating engineer-reviewed technical landing pages for heavy equipment manufacturers.",
               offers: {
-                "@type": "Offer",
-                price: "199.00",
+                "@type": "AggregateOffer",
+                lowPrice: "799",
+                highPrice: "3999",
+                offerCount: 3,
                 priceCurrency: "USD",
-                availability: "https://schema.org/InStock",
               },
             },
             {

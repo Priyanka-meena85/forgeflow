@@ -84,20 +84,20 @@ export function BuyerIntentDiscovery() {
   return (
     <div className="space-y-6 font-humanist">
       {/* Top Banner */}
-      <div className="rounded-2xl border border-sky-100 bg-linear-to-r from-sky-900 via-slate-900 to-slate-950 p-6 text-white shadow-xl">
+      <div className="rounded-2xl border border-sky-100 bg-sky-50 p-6 text-slate-900 shadow-xs">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-sky-500/20 text-sky-800 border border-sky-400/30">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                 REVERSE-IP DEANONYMIZATION
               </span>
-              <span className="text-[11px] text-slate-400">B2B Graph Verified</span>
+              <span className="text-[11px] text-slate-500">Sample data</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
               B2B Account Intent &amp; Buying Signals
             </h2>
-            <p className="mt-1 text-xs text-slate-300 max-w-2xl leading-relaxed">
+            <p className="mt-1 text-xs text-slate-600 max-w-2xl leading-relaxed">
               Deanonymize tier-1 manufacturing enterprises reading your technical spec pages before they submit an RFQ. 
               Instantly counter-position with automated ABM engineering whitepapers.
             </p>
@@ -105,14 +105,14 @@ export function BuyerIntentDiscovery() {
 
           <div className="flex items-center gap-4 border-t md:border-t-0 md:border-l border-slate-700/80 pt-4 md:pt-0 md:pl-6 shrink-0">
             <div>
-              <p className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">Identified Pipeline</p>
-              <p className="text-2xl sm:text-3xl font-black text-emerald-400 font-humanist">{pipelineTotal}</p>
-              <p className="text-[10px] text-slate-400 mt-0.5">3 High-Velocity Accounts</p>
+              <p className="text-[10px] font-mono text-slate-500 uppercase tracking-wider">Identified Pipeline</p>
+              <p className="text-2xl sm:text-3xl font-black text-emerald-700 font-humanist">{pipelineTotal}</p>
+              <p className="text-[10px] text-slate-500 mt-0.5">3 High-Velocity Accounts</p>
             </div>
             <button
               onClick={fetchIntent}
               disabled={loading}
-              className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition cursor-pointer"
+              className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-bold transition cursor-pointer"
               title="Refresh Radar"
             >
               <span className="css-icon-bolt"></span>
@@ -234,7 +234,7 @@ export function BuyerIntentDiscovery() {
                 <button
                   onClick={() => handleTriggerABM(acc)}
                   disabled={triggeringId === acc.id}
-                  className="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs disabled:opacity-60"
+                  className="w-full py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs disabled:opacity-60"
                 >
                   {triggeringId === acc.id ? (
                     <>

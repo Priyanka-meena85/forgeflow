@@ -41,20 +41,21 @@ export async function POST(request: Request) {
 
     const passwordHash = await hashPassword(newPassword);
 
+    // Single use: whoever deletes the row wins, so two concurrent requests cannot both succeed.
+    const claimed = await db.passwordResetToken.deleteMany({ where: { userId: resetRecord.userId } });
+    if (claimed.count === 0) {
+      return errorResponse("This password reset link is invalid or has already been used.", 400);
+    }
+
     // Update password
     const user = await db.user.update({
       where: { id: resetRecord.userId },
-      data: { passwordHash, passwordChangedAt: new Date() },
+      data: { emailVerified: new Date(), passwordHash, passwordChangedAt: new Date() },
       include: { organization: true },
     });
 
     // Invalidate all existing sessions for this user (security standard)
     await revokeAllSessions(user.id);
-
-    // Delete used reset token
-    await db.passwordResetToken.delete({
-      where: { id: resetRecord.id },
-    });
 
     // Audit log
     await db.auditLog.create({

@@ -94,16 +94,16 @@ export default async function IndustrySectorDetailPage({
       </section>
 
       {/* Sector Conversion CTA */}
-      <section className="py-16 bg-slate-900 text-white border-t border-slate-800">
+      <section className="py-16 bg-white text-slate-900 border-t border-slate-200">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-4">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-sky-950 text-sky-400 border border-sky-800">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-sky-50 text-sky-700 border border-sky-200">
             <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
             <span>PRE-BUILT {sector.shortTitle.toUpperCase()} TAXONOMY</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-black font-humanist">
             Start Generating Certified {sector.shortTitle} Content
           </h2>
-          <p className="text-xs sm:text-sm text-slate-400 max-w-xl mx-auto leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-500 max-w-xl mx-auto leading-relaxed">
             Publish technical diagnostic articles that capture high-intent search queries from maintenance directors and plant engineers.
           </p>
           <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
@@ -115,7 +115,7 @@ export default async function IndustrySectorDetailPage({
             </Link>
             <Link
               href="/industries"
-              className="px-6 py-3 rounded-xl border border-slate-700 hover:bg-slate-800 text-slate-200 text-xs font-bold transition cursor-pointer"
+              className="px-6 py-3 rounded-xl border border-slate-200 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer"
             >
               Back to All Industries
             </Link>

@@ -39,6 +39,12 @@ export async function POST(
     if (nextStatus === DraftStatus.PUBLISHED ? !canPublishDraft(user) : !canApproveSpec(user)) {
       return errorResponse("Access denied. Your role cannot perform this review action.", 403);
     }
+    if (nextStatus === DraftStatus.PUBLISHED) {
+      const review = await db.pageReview.findUnique({ where: { draftId: draft.id } });
+      if (review?.status !== "APPROVED") {
+        return errorResponse("An engineer must approve this draft before it can be published.", 400);
+      }
+    }
     const reviewComment = typeof comment === "string" ? comment.trim().slice(0, 2000) : draft.reviewComment;
 
     const updated = await db.draft.update({

@@ -150,7 +150,7 @@ export function TeamManager({ currentUserRole = UserRole.OWNER, onActionMessage 
             <button
               type="button"
               onClick={() => setShowInviteModal(true)}
-              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 transition shrink-0 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 transition shrink-0 cursor-pointer"
             >
               <span>+ Invite Team Member</span>
             </button>
@@ -356,7 +356,7 @@ export function TeamManager({ currentUserRole = UserRole.OWNER, onActionMessage 
                 <button
                   type="submit"
                   disabled={inviting}
-                  className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold transition cursor-pointer shadow-xs disabled:opacity-60"
+                  className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold transition cursor-pointer shadow-xs disabled:opacity-60"
                 >
                   {inviting ? "Dispatching Invite…" : "Send Workspace Invite →"}
                 </button>

@@ -179,11 +179,13 @@ async function main() {
   });
 
   // 4. Create Expert Reviewers
+  const marcus = await prisma.user.findUnique({ where: { email: "marcus.vance@accudrive.io" } });
   const reviewer1 = await prisma.expertReviewer.upsert({
     where: { id: "rev_marcus_vance" },
-    update: { organizationId: org.id },
+    update: { organizationId: org.id, userId: marcus?.id },
     create: {
       id: "rev_marcus_vance",
+      userId: marcus?.id,
       organizationId: org.id,
       name: "Dr. Marcus Vance, PE",
       jobTitle: "Lead Thermal & Mechanical Applications Engineer",

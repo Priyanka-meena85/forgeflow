@@ -272,7 +272,7 @@ export function RegionalLanguageStudio() {
               {/* hreflang */}
               <div>
                 <p className="text-xs font-semibold text-slate-600 mb-2">hreflang Tag:</p>
-                <div className="rounded-lg bg-slate-900 p-3 text-xs font-mono text-green-400 overflow-x-auto">
+                <div className="rounded-lg bg-white p-3 text-xs font-mono text-green-700 overflow-x-auto">
                   {activeOutput.hreflangTag}
                 </div>
               </div>
@@ -292,7 +292,7 @@ export function RegionalLanguageStudio() {
                     {copiedSlug === activeOutput.locale ? "Copied!" : "Copy"}
                   </button>
                 </div>
-                <pre className="rounded-lg bg-slate-900 p-3 text-xs font-mono text-green-400 overflow-x-auto max-h-48">
+                <pre className="rounded-lg bg-white p-3 text-xs font-mono text-green-700 overflow-x-auto max-h-48">
                   {activeOutput.schemaMarkup}
                 </pre>
               </div>
@@ -302,7 +302,7 @@ export function RegionalLanguageStudio() {
                 <p className="text-xs font-semibold text-slate-600 mb-2">
                   Full hreflang Block (all locales):
                 </p>
-                <pre className="rounded-lg bg-slate-900 p-3 text-xs font-mono text-cyan-400 overflow-x-auto whitespace-pre-wrap">
+                <pre className="rounded-lg bg-white p-3 text-xs font-mono text-cyan-700 overflow-x-auto whitespace-pre-wrap">
                   {hreflangBlock}
                 </pre>
               </div>

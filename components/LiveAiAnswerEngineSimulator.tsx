@@ -391,7 +391,7 @@ export function LiveAiAnswerEngineSimulator({
           <div className="space-y-4 animate-fade-in">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-slate-900"></span>
+                <span className="w-2.5 h-2.5 rounded-full bg-white"></span>
                 <span className="text-xs font-bold text-slate-900 font-mono tracking-wider uppercase">
                   ChatGPT Search · OpenAI GPT-4o
                 </span>

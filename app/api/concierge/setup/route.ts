@@ -56,17 +56,15 @@ export async function POST(req: NextRequest) {
       commercials: {
         implementationFee: "$4,500 (One-Time White-Glove Concierge Sprint)",
         monthlySubscription: "$1,499 / Month (Growth OEM Tier)",
-        serviceLevelAgreement: "99.9% Uptime with Dedicated Solutions Engineer",
         targetDelivery: `${targetLaunchDays || 30} Business Days from Kickoff`,
       },
       status: "ENGAGEMENT_CONFIRMED",
     };
 
-    const orgId = session?.user?.organizationId || "guest-concierge-lead";
-    await recordAuditLog({
-      organizationId: orgId,
-      userId: session?.user?.id || "unauth-prospect",
-      userRole: session?.user?.role || "GUEST",
+    if (session?.user) await recordAuditLog({
+      organizationId: session.user.organizationId,
+      userId: session.user.id,
+      userRole: session.user.role,
       action: "CONCIERGE_ONBOARDING_REQUESTED",
       resourceType: "COMMERCIAL_SOW",
       resourceId: sowId,

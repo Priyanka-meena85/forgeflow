@@ -107,8 +107,10 @@ export async function POST(request: Request) {
       data: { status: InvitationStatus.ACCEPTED },
     });
 
-    // Create session and log in
-    await createSession(user.id);
+    // Create session and log in. Accounts with 2FA must go through the normal sign-in instead,
+    // otherwise an invite link plus password would bypass the second factor.
+    const requiresSignIn = user.mfaEnabled;
+    if (!requiresSignIn) await createSession(user.id);
 
     // Audit log
     await db.auditLog.create({
@@ -128,7 +130,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: `You have successfully joined ${org?.name ?? "the organization"}.`,
+      requiresSignIn,
+      message: `You have successfully joined ${org?.name ?? "the organization"}.${requiresSignIn ? " Sign in with your two-factor code to continue." : ""}`,
       user: {
         id: user.id,
         email: user.email,

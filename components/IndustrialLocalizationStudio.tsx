@@ -276,9 +276,9 @@ export function IndustrialLocalizationStudio({
 
       {/* Target Market Navigator */}
       <div className="card-premium p-6 rounded-2xl space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
           {/* Market Tabs */}
-          <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/90 shadow-2xs">
+          <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/90 shadow-2xs flex-wrap">
             {[
               { id: "de-DE", label: "Germany & DACH", code: "DIN EN (42CrMo4)" },
               { id: "ja-JP", label: "Japan & APAC", code: "JIS G (SCM440)" },
@@ -307,7 +307,7 @@ export function IndustrialLocalizationStudio({
               onClick={() => setActiveView("tolerances")}
               className={`px-3 py-1 rounded-lg transition cursor-pointer ${
                 activeView === "tolerances"
-                  ? "bg-slate-900 text-white font-bold"
+                  ? "bg-sky-600 text-white font-bold"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
@@ -318,7 +318,7 @@ export function IndustrialLocalizationStudio({
               onClick={() => setActiveView("schema")}
               className={`px-3 py-1 rounded-lg transition cursor-pointer ${
                 activeView === "schema"
-                  ? "bg-slate-900 text-white font-bold"
+                  ? "bg-sky-600 text-white font-bold"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
@@ -329,7 +329,7 @@ export function IndustrialLocalizationStudio({
               onClick={() => setActiveView("hreflang")}
               className={`px-3 py-1 rounded-lg transition cursor-pointer ${
                 activeView === "hreflang"
-                  ? "bg-slate-900 text-white font-bold"
+                  ? "bg-sky-600 text-white font-bold"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
@@ -441,13 +441,13 @@ export function IndustrialLocalizationStudio({
                   <button
                     type="button"
                     onClick={() => handleCopy(JSON.stringify(activeSlice.schemaJsonLd, null, 2), "schema")}
-                    className="px-3 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition cursor-pointer flex items-center gap-1"
+                    className="px-3 py-1 rounded-lg bg-sky-600 text-white font-bold hover:bg-sky-700 transition cursor-pointer flex items-center gap-1"
                   >
                     <span className="css-icon-check"></span>
                     <span>{copiedKey === "schema" ? "Copied Schema!" : "Copy JSON-LD"}</span>
                   </button>
                 </div>
-                <pre className="p-4 rounded-xl bg-slate-900 text-cyan-300 font-mono text-xs overflow-x-auto leading-relaxed max-h-96">
+                <pre className="p-4 rounded-xl bg-white text-cyan-700 font-mono text-xs overflow-x-auto leading-relaxed max-h-96">
                   {JSON.stringify(activeSlice.schemaJsonLd, null, 2)}
                 </pre>
               </div>
@@ -467,20 +467,20 @@ export function IndustrialLocalizationStudio({
                         "hreflang"
                       )
                     }
-                    className="px-3 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition cursor-pointer flex items-center gap-1"
+                    className="px-3 py-1 rounded-lg bg-sky-600 text-white font-bold hover:bg-sky-700 transition cursor-pointer flex items-center gap-1"
                   >
                     <span className="css-icon-check"></span>
                     <span>{copiedKey === "hreflang" ? "Copied Hreflang!" : "Copy Hreflang Cluster"}</span>
                   </button>
                 </div>
 
-                <div className="p-4 rounded-xl bg-slate-950 text-emerald-400 font-mono text-xs space-y-2 leading-relaxed">
+                <div className="p-4 rounded-xl bg-slate-50 text-emerald-700 font-mono text-xs space-y-2 leading-relaxed">
                   {slices.map((s, idx) => (
                     <div key={idx} className="truncate">
                       {s.hreflangTag}
                     </div>
                   ))}
-                  <div className="text-slate-400">
+                  <div className="text-slate-500">
                     &lt;link rel=&quot;alternate&quot; hreflang=&quot;x-default&quot; href=&quot;https://industrial-oem.com/en-us/{title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}&quot; /&gt;
                   </div>
                 </div>

@@ -165,8 +165,9 @@ export async function POST(request: Request) {
     return errorResponse("AI provider response did not match the required page structure. Please retry.", 502);
   }
 
-  const storedDrafts = await db.$transaction(
-    pages.map((page) => {
+  const storedDrafts = await db.$transaction(async (tx) => {
+    const created = [];
+    for (const page of pages) {
       const schema = {
         "@context": "https://schema.org",
         "@type": "FAQPage",
@@ -176,7 +177,7 @@ export async function POST(request: Request) {
           acceptedAnswer: { "@type": "Answer", text: faq.a },
         })),
       };
-      return db.draft.create({
+      created.push(await tx.draft.create({
         data: {
           organizationId: user.organizationId,
           title: page.title.slice(0, 180),
@@ -187,9 +188,10 @@ export async function POST(request: Request) {
           schemaJson: JSON.stringify(schema),
           status: DraftStatus.IN_REVIEW,
         },
-      });
-    }),
-  );
+      }));
+    }
+    return created;
+  });
 
   // Increment usage count in organization
   await recordPageUsage(user.organizationId, storedDrafts.length);

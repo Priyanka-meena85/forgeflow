@@ -31,7 +31,7 @@ export function TechnicalWhitepaperGenerator({ selectedDraftId }: { selectedDraf
           type="button"
           onClick={handleOpenWhitepaper}
           disabled={downloading}
-          className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition flex items-center gap-2 cursor-pointer shrink-0 disabled:opacity-50"
+          className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-xs transition flex items-center gap-2 cursor-pointer shrink-0 disabled:opacity-50"
         >
           <span className="css-icon-launch"></span>
           <span>{downloading ? "Formatting Whitepaper..." : "Preview / Print Whitepaper (PDF)"}</span>

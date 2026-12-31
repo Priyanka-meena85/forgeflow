@@ -1,3 +1,4 @@
+import { withAuditChain } from "./auditChain";
 import { PrismaClient, UserRole, DraftStatus, InvitationStatus, ReviewStatus } from "@prisma/client";
 import net from "net";
 
@@ -75,6 +76,7 @@ export interface FallbackOrg {
 }
 
 export interface FallbackUser {
+  verificationRequired?: boolean;
   id: string;
   email: string;
   name: string | null;
@@ -187,6 +189,10 @@ export interface FallbackContentRevision {
 }
 
 export interface FallbackAuditLog {
+  seq?: number | null;
+  prevHash?: string | null;
+  hash?: string | null;
+  actorId?: string | null;
   id: string;
   organizationId: string;
   userId: string | null;
@@ -218,6 +224,7 @@ export interface FallbackGenerationJob {
 }
 
 export interface FallbackExpertReviewer {
+  userId?: string | null;
   id: string;
   organizationId: string;
   name: string;
@@ -412,7 +419,7 @@ async function checkPostgresAvailability(force = false): Promise<boolean> {
   globalStore.__forgeflow_pg_probing__ = true;
   try {
     const { host, port } = parseDbHostPort(resolveDatabaseUrl());
-    const isUp = await probeSocket(host, port, 80);
+    const isUp = await probeSocket(host, port, 1500);
     globalStore.__forgeflow_pg_available__ = isUp;
     globalStore.__forgeflow_last_pg_check__ = Date.now();
     return isUp;
@@ -459,6 +466,7 @@ globalStore.__forgeflow_store__ = store;
 const defaultSeedReviewers: FallbackExpertReviewer[] = [
   {
     id: "rev_marcus_vance",
+    userId: "seed-usr-reviewer",
     organizationId: "global",
     name: "Dr. Marcus Vance, PE",
     jobTitle: "Lead Thermal & Mechanical Applications Engineer",
@@ -945,6 +953,7 @@ const fallbackUser = {
       }
     }
     const user: FallbackUser = {
+      verificationRequired: args.data.verificationRequired ?? false,
       id: generateId("usr_"),
       email: emailNorm,
       name: args.data.name ?? null,
@@ -1048,6 +1057,9 @@ const fallbackSession = {
       return { ...match, user };
     }
     return match;
+  },
+  async findMany(args: { where: { userId?: string } }): Promise<FallbackSession[]> {
+    return Array.from(store.sessions.values()).filter((s) => !args.where.userId || s.userId === args.where.userId);
   },
   async delete(args: { where: { id: string } }): Promise<FallbackSession | null> {
     const s = store.sessions.get(args.where.id) || null;
@@ -1305,8 +1317,12 @@ const fallbackContentRevision = {
 };
 
 const fallbackAuditLog = {
-  async create(args: { data: { organizationId: string; userId?: string | null; userRole?: string | null; action: string; resourceType: string; resourceId?: string | null; metadataJson?: string | null; diffJson?: string | null; detailsJson?: string | null; ipAddress?: string | null } }): Promise<FallbackAuditLog> {
+  async create(args: { data: { organizationId: string; userId?: string | null; userRole?: string | null; action: string; resourceType: string; resourceId?: string | null; metadataJson?: string | null; diffJson?: string | null; detailsJson?: string | null; ipAddress?: string | null; seq?: number | null; prevHash?: string | null; hash?: string | null; actorId?: string | null; createdAt?: Date } }): Promise<FallbackAuditLog> {
     const log: FallbackAuditLog = {
+      seq: args.data.seq ?? null,
+      prevHash: args.data.prevHash ?? null,
+      hash: args.data.hash ?? null,
+      actorId: args.data.actorId ?? null,
       id: generateId("log_"),
       organizationId: args.data.organizationId,
       userId: args.data.userId ?? null,
@@ -1318,20 +1334,22 @@ const fallbackAuditLog = {
       diffJson: args.data.diffJson ?? null,
       detailsJson: args.data.detailsJson ?? null,
       ipAddress: args.data.ipAddress ?? null,
-      createdAt: new Date(),
+      createdAt: args.data.createdAt ?? new Date(),
     };
     store.auditLogs.set(log.id, log);
     return log;
   },
-  async findMany(args?: { where?: { organizationId?: string; resourceType?: string; resourceId?: string }; take?: number }): Promise<FallbackAuditLog[]> {
+  async findMany(args?: { where?: { organizationId?: string; resourceType?: string; resourceId?: string; seq?: { not: null } }; orderBy?: { seq?: "asc" | "desc"; createdAt?: "asc" | "desc" }; take?: number }): Promise<FallbackAuditLog[]> {
     const res: FallbackAuditLog[] = [];
     for (const l of store.auditLogs.values()) {
       if (args?.where?.organizationId && l.organizationId !== args.where.organizationId) continue;
       if (args?.where?.resourceType && l.resourceType !== args.where.resourceType) continue;
       if (args?.where?.resourceId && l.resourceId !== args.where.resourceId) continue;
+      if (args?.where?.seq && l.seq == null) continue;
       res.push(l);
     }
-    res.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const bySeq = args?.orderBy?.seq;
+    res.sort((a, b) => (bySeq ? ((a.seq ?? 0) - (b.seq ?? 0)) * (bySeq === "asc" ? 1 : -1) : b.createdAt.getTime() - a.createdAt.getTime()));
     return args?.take ? res.slice(0, args.take) : res;
   },
 };
@@ -1621,6 +1639,7 @@ const fallbackApiKey = {
 const fallbackExpertReviewer = {
   async create(args: { data: Partial<FallbackExpertReviewer> & { organizationId: string; name: string; jobTitle: string; credentials: string } }): Promise<FallbackExpertReviewer> {
     const reviewer: FallbackExpertReviewer = {
+      userId: args.data.userId ?? null,
       id: generateId("rev_"),
       organizationId: args.data.organizationId,
       name: args.data.name,
@@ -1761,7 +1780,39 @@ const fallbackPageReview = {
   },
 };
 
+/**
+ * Production must never silently swap the database for process memory: writes would be lost and
+ * tenants could see seeded data. Local development keeps the zero-setup fallback.
+ * Set ALLOW_MEMORY_FALLBACK=true only for a deliberate database-less demo deployment.
+ */
+function isStrictDatabase(): boolean {
+  return process.env.NODE_ENV === "production" && process.env.ALLOW_MEMORY_FALLBACK !== "true";
+}
+
+/** True only for "cannot reach the server" errors, never for bad queries or constraint violations. */
+function isConnectionError(err: Error & { code?: string }): boolean {
+  return (
+    err.name === "PrismaClientInitializationError" ||
+    ["P1000", "P1001", "P1002", "P1003", "P1008", "P1017"].includes(err.code ?? "")
+  );
+}
+
+/** Real round trip to the database, bypassing the fallback store. Used by health checks. */
+export async function pingDatabase(): Promise<boolean> {
+  if (!realPrisma) return false;
+  try {
+    await realPrisma.$queryRaw`SELECT 1`;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function getActivePrisma(): PrismaClient | null {
+  if (isStrictDatabase()) {
+    if (!realPrisma) throw new Error("Database client is not configured.");
+    return realPrisma;
+  }
   if (!realPrisma) return null;
   if (!globalStore.__forgeflow_pg_available__) {
     const now = Date.now();
@@ -1777,10 +1828,9 @@ function handlePostgresError(e: unknown, op: string) {
   const err = e as Error & { code?: string };
   if (err.code === "P2002") throw err;
 
-  // Strict Production Enforcement: Never silently use ephemeral in-memory store in production when ENFORCE_MANAGED_DATABASE is enabled
-  if (process.env.NODE_ENV === "production" && process.env.ENFORCE_MANAGED_DATABASE === "true") {
-    console.error(`[DB Proxy CRITICAL] Production database cluster unreachable for ${op}: ${err.message}`);
-    throw new Error(`Production database failure: Unable to execute ${op}. Managed PostgreSQL connection required.`);
+  if (isStrictDatabase() || !isConnectionError(err)) {
+    console.error(`[DB] ${op} failed: ${err.code ?? err.name}: ${err.message}`);
+    throw err;
   }
 
   globalStore.__forgeflow_pg_available__ = false;
@@ -1817,6 +1867,24 @@ function createModelProxy<T extends object>(modelName: string, fallback: T): T {
   });
 }
 
+type FallbackLead = {
+  id: string; organizationId: string; draftId?: string | null; draftTitle?: string | null;
+  contactName: string; contactEmail: string; companyName: string; equipmentModel?: string | null;
+  inquiryType: string; status: string; estimatedValueUsd: number; notes?: string | null; createdAt: Date;
+};
+const fallbackLeadRows: FallbackLead[] = [];
+const fallbackLead = {
+  async create(args: { data: Omit<FallbackLead, "id" | "createdAt"> }): Promise<FallbackLead> {
+    const lead = { ...args.data, id: generateId("lead_"), createdAt: new Date() };
+    fallbackLeadRows.unshift(lead);
+    fallbackLeadRows.length = Math.min(fallbackLeadRows.length, 5000);
+    return lead;
+  },
+  async findMany(args: { where: { organizationId: string } }): Promise<FallbackLead[]> {
+    return fallbackLeadRows.filter((l) => l.organizationId === args.where.organizationId);
+  },
+};
+
 // -----------------------------------------------------------------------------
 // Combined Resilient Database Interface
 // -----------------------------------------------------------------------------
@@ -1838,6 +1906,7 @@ export interface FallbackDbInterface {
   aeoTrackerQuery: typeof fallbackAeoTrackerQuery;
   invoiceRequest: typeof fallbackInvoiceRequest;
   apiKey: typeof fallbackApiKey;
+  lead: typeof fallbackLead;
   $transaction<T>(fn: (tx: FallbackDbInterface) => Promise<T>): Promise<T>;
   $transaction<T>(array: Array<Promise<T>>): Promise<T[]>;
 }
@@ -1851,7 +1920,7 @@ export const fallbackDb: FallbackDbInterface = {
   invitation: createModelProxy("invitation", fallbackInvitation),
   draft: createModelProxy("draft", fallbackDraft),
   contentRevision: createModelProxy("contentRevision", fallbackContentRevision),
-  auditLog: createModelProxy("auditLog", fallbackAuditLog),
+  auditLog: withAuditChain(createModelProxy("auditLog", fallbackAuditLog)),
   expertReviewer: createModelProxy("expertReviewer", fallbackExpertReviewer),
   pageReview: createModelProxy("pageReview", fallbackPageReview),
   generationJob: createModelProxy("generationJob", fallbackGenerationJob),
@@ -1860,6 +1929,7 @@ export const fallbackDb: FallbackDbInterface = {
   aeoTrackerQuery: createModelProxy("aeoTrackerQuery", fallbackAeoTrackerQuery),
   invoiceRequest: createModelProxy("invoiceRequest", fallbackInvoiceRequest),
   apiKey: createModelProxy("apiKey", fallbackApiKey),
+  lead: createModelProxy("lead", fallbackLead),
 
   async $transaction<T>(
     fnOrArray: ((tx: FallbackDbInterface) => Promise<T>) | Array<Promise<T>>,

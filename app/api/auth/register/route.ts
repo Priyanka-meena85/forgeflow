@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { Prisma, UserRole } from "@prisma/client";
-import { createSession, hashPassword, validatePasswordStrength } from "@/lib/auth";
+import { hashPassword, validatePasswordStrength } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { sendVerificationEmail } from "@/lib/email";
+import { sendAccountExistsEmail, sendVerificationEmail } from "@/lib/email";
 import { generateSecureToken } from "@/lib/tokens";
 import { errorResponse } from "@/lib/http";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
@@ -19,6 +19,7 @@ type RegisterTx = {
         passwordHash: string;
         organizationId: string;
         role: UserRole;
+        verificationRequired?: boolean;
       };
       include?: { organization: boolean };
     }) => Promise<{
@@ -32,6 +33,17 @@ type RegisterTx = {
     }>;
   };
 };
+
+/** One reply for new and existing emails, so signup cannot be used to discover accounts. */
+function accepted() {
+  const verify = Boolean(process.env.RESEND_API_KEY?.trim());
+  return NextResponse.json({
+    ok: true,
+    message: verify
+      ? "Check your email to finish setting up your account."
+      : "Your request was received. Sign in to continue.",
+  });
+}
 
 export async function POST(request: Request) {
   try {
@@ -61,6 +73,12 @@ export async function POST(request: Request) {
     const normalizedEmail = email.trim().toLowerCase();
     const passwordHash = await hashPassword(password);
 
+    const emailConfigured = Boolean(process.env.RESEND_API_KEY?.trim());
+    if (await db.user.findUnique({ where: { email: normalizedEmail } })) {
+      await sendAccountExistsEmail(normalizedEmail);
+      return accepted();
+    }
+
     const user = await (db as unknown as { $transaction: <T>(fn: (tx: RegisterTx) => Promise<T>) => Promise<T> }).$transaction(async (tx: RegisterTx) => {
       const organization = await tx.organization.create({
         data: { name: companyName.trim() },
@@ -72,6 +90,7 @@ export async function POST(request: Request) {
           passwordHash,
           organizationId: organization.id,
           role: UserRole.OWNER,
+          verificationRequired: emailConfigured,
         },
         include: { organization: true },
       });
@@ -89,44 +108,15 @@ export async function POST(request: Request) {
       },
     });
 
-    // Send transactional verification email (logs link to terminal in dev mode)
-    const emailResult = await sendVerificationEmail({
-      to: user.email,
-      token,
-      name: companyName,
-    });
+    await sendVerificationEmail({ to: user.email, token, name: companyName });
 
-    await createSession(user.id);
-
-    return NextResponse.json({
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name ?? companyName.trim(),
-        role: user.role,
-        emailVerified: user.emailVerified ? (typeof user.emailVerified === "string" ? user.emailVerified : (user.emailVerified as Date).toISOString()) : null,
-        organization: {
-          id: user.organization?.id ?? user.organizationId,
-          name: user.organization?.name ?? companyName.trim(),
-          plan: user.organization?.plan ?? "free",
-          industry: (user.organization as { industry?: string | null })?.industry ?? null,
-          website: (user.organization as { website?: string | null })?.website ?? null,
-          monthlyPagesLimit: 5,
-          monthlyPagesUsed: 0,
-          subscriptionStatus: "trialing",
-        },
-      },
-      verification: {
-        sent: emailResult.success,
-        ...(emailResult.previewUrl ? { previewUrl: emailResult.previewUrl } : {}),
-      },
-    });
+    return accepted();
   } catch (error) {
     if (
       (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") ||
       (Boolean(error) && typeof error === "object" && (error as { code?: string }).code === "P2002")
     ) {
-      return errorResponse("An account with this email already exists. Please sign in instead.", 409);
+      return accepted(); // lost a race with a signup for the same email
     }
     console.error("Register error:", error);
     return errorResponse(

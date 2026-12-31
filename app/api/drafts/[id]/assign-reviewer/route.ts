@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ReviewStatus } from "@prisma/client";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, canApproveSpec } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { errorResponse } from "@/lib/http";
 import { DEFAULT_VERIFICATION_CHECKLIST } from "@/lib/expertReview";
@@ -18,6 +18,14 @@ export async function POST(
       where: { id, organizationId: user.organizationId },
     });
     if (!draft) return errorResponse("Draft not found.", 404);
+
+    if (!canApproveSpec(user)) {
+      // Reassigning resets the review, so an author may not use it to undo an approval.
+      const review = await db.pageReview.findUnique({ where: { draftId: draft.id } });
+      if (draft.authorId !== user.id || review?.status === "APPROVED") {
+        return errorResponse("Only reviewers and administrators can change this reviewer.", 403);
+      }
+    }
 
     const body: unknown = await request.json().catch(() => null);
     if (!body || typeof body !== "object") return errorResponse("Invalid payload.", 400);

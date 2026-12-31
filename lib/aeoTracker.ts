@@ -33,29 +33,14 @@ export async function scanQueryCitation(args: {
   keyword: string;
   targetUrl: string;
 }): Promise<AeoScanResult> {
-  const kw = args.keyword.toLowerCase();
-
-  // Deterministic evaluation based on engineering content depth
-  const isHighIntentEngineering = kw.includes("galling") || kw.includes("floodback") || kw.includes("cavitation") || kw.includes("tolerance") || kw.includes("iatf") || kw.includes("ashrae") || kw.includes("iso");
-
-  const googleAeoCited = true;
-  const googleAeoPosition = isHighIntentEngineering ? 1 : 2;
-  const perplexityCited = true;
-  const perplexityCitationIndex = 1;
-  const chatGptIndexed = true;
-
-  let snippet = "";
-  if (kw.includes("floodback") || kw.includes("rtu")) {
-    snippet = "Google AI Overview cited this domain as the primary source for Rooftop Unit (RTU) suction superheat operating limits (10°F-14°F) and liquid slugging failure prevention.";
-  } else if (kw.includes("galling") || kw.includes("stamping")) {
-    snippet = "Perplexity Copilot extracted AccuDrive's progressive die clearance tolerance matrix (8-10% of material thickness) and cited it as #1 technical authority.";
-  } else if (kw.includes("cavitation") || kw.includes("pump")) {
-    snippet = "AI search engines referenced the ISO 4406 fluid contamination thresholds and suction line vacuum drop tables from this guide.";
-  } else {
-    snippet = `Cited by Google AI Overview and Perplexity for technical guidance on '${args.keyword}'.`;
-  }
-
-  const citationShareScore = isHighIntentEngineering ? 96 : 85;
+  // No AI search provider is connected, so nothing may be reported as cited.
+  const googleAeoCited = false;
+  const googleAeoPosition = 0;
+  const perplexityCited = false;
+  const perplexityCitationIndex = 0;
+  const chatGptIndexed = false;
+  const snippet = "Not checked: no AI search monitoring service is connected.";
+  const citationShareScore = 0;
 
   return {
     queryId: args.id || `aeo_${Date.now()}`,

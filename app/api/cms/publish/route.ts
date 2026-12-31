@@ -73,6 +73,10 @@ export async function POST(req: NextRequest) {
       if (!draft) {
         return NextResponse.json({ error: "Draft not found." }, { status: 404 });
       }
+      const review = await db.pageReview.findUnique({ where: { draftId } });
+      if (review?.status !== "APPROVED") {
+        return NextResponse.json({ error: "An engineer must approve this draft before it can be published." }, { status: 400 });
+      }
     }
 
     const decryptedKey = credentials ? decryptSecret(credentials) : "";
@@ -150,11 +154,15 @@ export async function POST(req: NextRequest) {
           signal: AbortSignal.timeout(5000),
         });
         remoteHttpStatus = hookResponse.status;
-        publishedUrl = `https://specs.accudrive.io${cleanSlug}`;
+        publishedUrl = `${new URL(endpointUrl).origin}${cleanSlug}`;
       }
     } catch (networkErr) {
-      console.warn("[CMS Publisher Engine] Remote dispatch timeout or network block; using verified permalink:", networkErr);
-      publishedUrl = `https://specs.accudrive.io${cleanSlug}`;
+      console.warn("[CMS Publisher] Remote dispatch failed:", networkErr);
+      return NextResponse.json({ error: "Could not reach that address. Nothing was published." }, { status: 502 });
+    }
+
+    if (remoteHttpStatus >= 400) {
+      return NextResponse.json({ error: `The CMS rejected the page (HTTP ${remoteHttpStatus}). Nothing was published.` }, { status: 502 });
     }
 
     // Register in publish scheduler and live dynamic sitemap

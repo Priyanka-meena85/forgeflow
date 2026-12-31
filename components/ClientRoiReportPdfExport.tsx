@@ -155,6 +155,7 @@ export function ClientRoiReportPdfExport() {
         ref={printAreaRef}
         className="rounded-3xl border border-slate-200 bg-white p-8 sm:p-12 shadow-sm space-y-8 print:border-none print:shadow-none print:p-0"
       >
+        <p className="text-xs font-bold uppercase tracking-wider text-amber-800">Sample report. Client, traffic and revenue figures are invented.</p>
         {/* Report Header */}
         <div className="flex items-start justify-between border-b border-slate-200 pb-8 flex-wrap gap-4">
           <div>

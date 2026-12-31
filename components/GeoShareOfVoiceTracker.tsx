@@ -79,7 +79,7 @@ export function GeoShareOfVoiceTracker() {
             <button
               onClick={() => handleAudit()}
               disabled={auditing}
-              className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50 transition"
+              className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50 transition"
             >
               {auditing ? "Auditing AI Engines…" : "Audit All Queries"}
             </button>
@@ -144,7 +144,7 @@ export function GeoShareOfVoiceTracker() {
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <span className="w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center font-mono text-[10px] font-bold shrink-0">
+                      <span className="w-5 h-5 rounded-full bg-white text-slate-900 flex items-center justify-center font-mono text-[10px] font-bold shrink-0">
                         #{c.citationRank}
                       </span>
                       <strong className="text-slate-900">{c.brandName}</strong>

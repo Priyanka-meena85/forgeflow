@@ -56,20 +56,20 @@ export default function PartnersPage() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 font-humanist">
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-humanist">
       <PublicNavbar />
 
       <main className="flex-1 py-16 sm:py-20 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto space-y-16">
           {/* Hero */}
           <div className="text-center max-w-3xl mx-auto space-y-4">
-            <span className="text-[11px] font-mono uppercase font-bold tracking-widest text-cyan-400 bg-cyan-950/60 border border-cyan-800/60 px-3 py-1 rounded-full">
+            <span className="text-[11px] font-mono uppercase font-bold tracking-widest text-cyan-700 bg-cyan-50 border border-cyan-200 px-3 py-1 rounded-full">
               ForgeFlow Partner Ecosystem
             </span>
-            <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
+            <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
               Grow Your Practice Modernizing Industrial Search
             </h1>
-            <p className="text-slate-400 text-sm sm:text-base leading-relaxed">
+            <p className="text-slate-500 text-sm sm:text-base leading-relaxed">
               Industrial manufacturers are actively seeking solutions to protect their technical catalogs in AI answer engines. Partner with ForgeFlow to deliver high-margin AEO programs.
             </p>
           </div>
@@ -81,35 +81,35 @@ export default function PartnersPage() {
                 key={tier.name}
                 className={`rounded-2xl p-6 sm:p-8 flex flex-col justify-between space-y-6 ${
                   tier.highlight
-                    ? "bg-slate-900 border-2 border-cyan-500 shadow-xl shadow-cyan-500/10"
-                    : "bg-slate-900/60 border border-slate-800"
+                    ? "bg-white border-2 border-cyan-500 shadow-xl shadow-cyan-500/10"
+                    : "bg-white border border-slate-200"
                 }`}
               >
                 <div className="space-y-4">
                   <div>
-                    <span className="text-[11px] font-mono text-cyan-400 uppercase font-bold">
+                    <span className="text-[11px] font-mono text-cyan-700 uppercase font-bold">
                       {tier.badge}
                     </span>
-                    <h2 className="text-2xl font-bold text-white mt-1">{tier.name}</h2>
+                    <h2 className="text-2xl font-bold text-slate-900 mt-1">{tier.name}</h2>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-slate-950 border border-slate-800">
-                    <div className="text-2xl font-black text-cyan-400 font-humanist">
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="text-2xl font-black text-cyan-700 font-humanist">
                       {tier.commission}
                     </div>
-                    <div className="text-xs text-slate-400 font-mono mt-0.5">{tier.period}</div>
+                    <div className="text-xs text-slate-500 font-mono mt-0.5">{tier.period}</div>
                   </div>
 
-                  <p className="text-xs text-slate-300 leading-relaxed">{tier.description}</p>
+                  <p className="text-xs text-slate-600 leading-relaxed">{tier.description}</p>
 
-                  <div className="space-y-2 pt-2 border-t border-slate-800">
-                    <div className="text-[11px] font-mono uppercase font-bold text-slate-400">
+                  <div className="space-y-2 pt-2 border-t border-slate-200">
+                    <div className="text-[11px] font-mono uppercase font-bold text-slate-500">
                       Partner Inclusions:
                     </div>
-                    <ul className="space-y-2 text-xs text-slate-300">
+                    <ul className="space-y-2 text-xs text-slate-600">
                       {tier.features.map((feat) => (
                         <li key={feat} className="flex items-start gap-2">
-                          <span className="css-icon-check text-cyan-400 shrink-0 mt-0.5"></span>
+                          <span className="css-icon-check text-cyan-700 shrink-0 mt-0.5"></span>
                           <span>{feat}</span>
                         </li>
                       ))}
@@ -123,7 +123,7 @@ export default function PartnersPage() {
                     className={`block w-full py-3 rounded-xl text-center text-xs font-bold uppercase tracking-wider transition ${
                       tier.highlight
                         ? "bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-md shadow-cyan-500/20"
-                        : "bg-slate-800 hover:bg-slate-700 text-white"
+                        : "bg-sky-600 hover:bg-sky-700 text-white"
                     }`}
                   >
                     {tier.ctaText} &rarr;

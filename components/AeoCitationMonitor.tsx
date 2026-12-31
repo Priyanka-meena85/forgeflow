@@ -154,7 +154,7 @@ export function AeoCitationMonitor({ summary, queries, onRefresh, onActionMessag
           type="button"
           disabled={isAdding || !newKeyword.trim()}
           onClick={handleAddQuery}
-          className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold text-xs transition cursor-pointer"
+          className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold text-xs transition cursor-pointer"
         >
           + Track Search Query
         </button>

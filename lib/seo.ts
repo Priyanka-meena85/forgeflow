@@ -17,7 +17,7 @@ export const SITE = {
   url: resolveSiteUrl(),
   tagline: "Industrial SEO & AEO for Equipment Manufacturers",
   description:
-    "Turn complex engineering specs into pipeline-generating search rankings. Pre-built industrial taxonomies, 8 structural QA gates, human engineer review, and native AEO schema for Google AI Overviews, ChatGPT and Perplexity.",
+    "Industrial SEO and AEO software for equipment manufacturers. Engineer-reviewed pages built to rank on Google and be cited by AI. Plans from $799/month.",
   locale: "en_US",
   twitterHandle: process.env.NEXT_PUBLIC_TWITTER_HANDLE?.trim() || undefined,
   logo: "/logo-icon.png",

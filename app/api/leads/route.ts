@@ -20,53 +20,6 @@ export interface RfqLead {
   createdAt: string;
 }
 
-// In-memory fallback leads store for immediate out-of-the-box readiness
-const fallbackLeads: RfqLead[] = [
-  {
-    id: "lead-01",
-    organizationId: "seed-org-industrial",
-    draftId: "seed-draft-automotive",
-    draftTitle: "Root Cause Protocol: Stamping Die Galling & Weld Inspection Defects",
-    contactName: "David Miller",
-    contactEmail: "d.miller@automotive-tier1.com",
-    companyName: "Great Lakes Precision Stamping LLC",
-    equipmentModel: "Schuler 1200T Servo Stamping Press",
-    inquiryType: "OEM_QUOTE_REQUEST",
-    status: "QUALIFIED",
-    estimatedValueUsd: 145000,
-    notes: "Requires immediate replacement die guide bushings and IATF 16949 compliant calibration SOP.",
-    createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "lead-02",
-    organizationId: "seed-org-industrial",
-    draftId: "seed-draft-automotive",
-    draftTitle: "Root Cause Protocol: Stamping Die Galling & Weld Inspection Defects",
-    contactName: "Karen Zhao",
-    contactEmail: "kzhao@midwest-reliability.org",
-    companyName: "Midwest Assembly & Robotics Corp",
-    equipmentModel: "Fanuc Spot Welding Cell 4",
-    inquiryType: "DIAGNOSTIC_SOP_DOWNLOAD",
-    status: "NEW",
-    estimatedValueUsd: 65000,
-    notes: "Downloaded verified ultrasonic weld inspection tolerance checklist.",
-    createdAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "lead-03",
-    organizationId: "seed-org-industrial",
-    contactName: "Robert Kovacs",
-    contactEmail: "rkovacs@packaging-automation.de",
-    companyName: "Bavaria Packaging Systems",
-    equipmentModel: "Rotary Lobe Pump 400 Series",
-    inquiryType: "PARTS_REPLACEMENT",
-    status: "CONTACTED",
-    estimatedValueUsd: 95000,
-    notes: "Seeking 3-A certified EPDM seal rebuild kit after CIP acid wash swelling.",
-    createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-];
-
 export async function GET() {
   try {
     const session = await getSession();
@@ -74,8 +27,11 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const orgId = session.user.organizationId || "seed-org-industrial";
-    const leads = fallbackLeads.filter((l) => l.organizationId === orgId);
+    const leads = await db.lead.findMany({
+      where: { organizationId: session.user.organizationId },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+    });
 
     const totalPipeline = leads.reduce((sum, l) => sum + l.estimatedValueUsd, 0);
 
@@ -97,7 +53,6 @@ const INQUIRY_TYPES: RfqLead["inquiryType"][] = [
   "OEM_QUOTE_REQUEST",
   "RETROFIT",
 ];
-const MAX_FALLBACK_LEADS = 5000;
 
 // Public lead-capture endpoint (embedded RFQ widget). Rate limited and validated.
 export async function POST(req: NextRequest) {
@@ -164,18 +119,18 @@ export async function POST(req: NextRequest) {
       equipmentModel: sanitizeString(body.equipmentModel, 160) || undefined,
       inquiryType,
       status: "NEW",
-      estimatedValueUsd: Number.isFinite(estimated) && estimated > 0 && estimated < 1e9 ? estimated : 85000,
+      estimatedValueUsd: Number.isFinite(estimated) && estimated > 0 && estimated < 1e9 ? estimated : 0,
       notes: sanitizeString(body.notes, 2000) || undefined,
       createdAt: new Date().toISOString(),
     };
 
-    fallbackLeads.unshift(newLead);
-    if (fallbackLeads.length > MAX_FALLBACK_LEADS) fallbackLeads.length = MAX_FALLBACK_LEADS;
+    const { id: _id, createdAt: _createdAt, ...data } = newLead;
+    const lead = await db.lead.create({ data: { ...data, estimatedValueUsd: Math.round(data.estimatedValueUsd) } });
 
     return NextResponse.json({
       success: true,
       message: "Inbound RFQ inquiry logged successfully.",
-      lead: newLead,
+      lead,
     });
   } catch (err: unknown) {
     console.error("Create lead error:", err);

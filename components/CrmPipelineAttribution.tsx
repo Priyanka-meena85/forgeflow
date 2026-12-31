@@ -77,7 +77,7 @@ export function CrmPipelineAttribution() {
           <button
             onClick={handleSync}
             disabled={syncing}
-            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50 transition"
+            className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50 transition"
           >
             {syncing ? "Synchronizing CRM..." : "Sync CRM Deals"}
           </button>
@@ -130,7 +130,7 @@ export function CrmPipelineAttribution() {
               <div key={deal.id} className="p-4 bg-white hover:bg-slate-50/50 transition flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-900 text-white">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-white text-slate-900">
                       {deal.crmSystem}
                     </span>
                     <strong className="text-slate-900 text-sm">{deal.dealName}</strong>

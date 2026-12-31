@@ -102,21 +102,21 @@ export function EnterpriseSsoConfig() {
 
       {/* Service Provider (SP) Metadata Details */}
       {spDetails && (
-        <div className="p-5 rounded-2xl bg-slate-900 text-slate-200 border border-slate-800 space-y-3 font-mono text-xs">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-            <span className="text-[11px] uppercase tracking-wider text-sky-400 font-bold">
+        <div className="p-5 rounded-2xl bg-white text-slate-800 border border-slate-200 space-y-3 font-mono text-xs">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+            <span className="text-[11px] uppercase tracking-wider text-sky-700 font-bold">
               ForgeFlow Service Provider (SP) Endpoints
             </span>
-            <span className="text-[10px] text-slate-400">Copy to your IdP console</span>
+            <span className="text-[10px] text-slate-500">Copy to your IdP console</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
             <div>
-              <span className="text-slate-400 block text-[10px]">SP Entity ID / Audience URI:</span>
-              <span className="text-white select-all break-all">{spDetails.spEntityId}</span>
+              <span className="text-slate-500 block text-[10px]">SP Entity ID / Audience URI:</span>
+              <span className="text-slate-900 select-all break-all">{spDetails.spEntityId}</span>
             </div>
             <div>
-              <span className="text-slate-400 block text-[10px]">Assertion Consumer Service (ACS) URL:</span>
-              <span className="text-white select-all break-all">{spDetails.spAcsUrl}</span>
+              <span className="text-slate-500 block text-[10px]">Assertion Consumer Service (ACS) URL:</span>
+              <span className="text-slate-900 select-all break-all">{spDetails.spAcsUrl}</span>
             </div>
           </div>
         </div>

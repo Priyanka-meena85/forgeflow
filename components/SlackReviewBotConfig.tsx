@@ -30,7 +30,7 @@ export function SlackReviewBotConfig({ onActionMessage }: SlackReviewBotConfigPr
       if (!res.ok) throw new Error(data.error || "Webhook dispatch failed");
 
       setLastDispatchedPayload(data.payload);
-      onActionMessage(`Dispatched interactive engineering review alert to ${channel}.`);
+      onActionMessage(data.message);
     } catch (e: unknown) {
       onActionMessage(e instanceof Error ? e.message : "Webhook failed");
     } finally {
@@ -56,7 +56,7 @@ export function SlackReviewBotConfig({ onActionMessage }: SlackReviewBotConfigPr
           type="button"
           disabled={busy}
           onClick={handleTestDispatch}
-          className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 transition shrink-0 cursor-pointer disabled:opacity-50"
+          className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 transition shrink-0 cursor-pointer disabled:opacity-50"
         >
           <span className="css-icon-bolt"></span>
           <span>{busy ? "Dispatching…" : "Test Slack Alert Dispatch"}</span>
@@ -90,15 +90,15 @@ export function SlackReviewBotConfig({ onActionMessage }: SlackReviewBotConfigPr
       </div>
 
       {lastDispatchedPayload && (
-        <div className="p-3.5 rounded-xl bg-slate-900 text-slate-200 font-mono text-[11px] space-y-1.5 border border-slate-800">
-          <div className="text-emerald-400 font-bold flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white text-slate-800 font-mono text-[11px] space-y-1.5 border border-slate-200">
+          <div className="text-emerald-700 font-bold flex items-center justify-between">
             <span className="flex items-center gap-1.5">
               <span className="css-icon-check"></span>
               <span>Live Outbound Payload Generated:</span>
             </span>
-            <span className="text-[10px] text-slate-400">{channel}</span>
+            <span className="text-[10px] text-slate-500">{channel}</span>
           </div>
-          <pre className="text-[10px] overflow-x-auto text-slate-300 max-h-36">
+          <pre className="text-[10px] overflow-x-auto text-slate-600 max-h-36">
             {JSON.stringify(lastDispatchedPayload, null, 2)}
           </pre>
         </div>

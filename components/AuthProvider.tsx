@@ -1,7 +1,11 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { LandingPage, type AuthUser } from "./LandingPage";
+import dynamic from "next/dynamic";
+import type { AuthUser } from "./LandingPage";
+
+// Signed-in users never need the marketing page, so it is downloaded only when required.
+const LandingPage = dynamic(() => import("./LandingPage").then((m) => m.LandingPage));
 
 type AuthContextValue = {
   user: AuthUser | null;

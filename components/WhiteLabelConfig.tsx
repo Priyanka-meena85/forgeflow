@@ -216,7 +216,7 @@ export function WhiteLabelConfig() {
             <h3 className="text-sm font-semibold text-slate-700 mb-2">
               Generated CSS Variables (inject in _app)
             </h3>
-            <pre className="rounded-lg bg-slate-900 p-4 text-xs font-mono text-cyan-400">
+            <pre className="rounded-lg bg-white p-4 text-xs font-mono text-cyan-700">
               {previewCss}
             </pre>
           </div>

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, isOrgAdmin } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
 import { safeFetch } from "@/lib/ssrf";
 
@@ -12,6 +12,9 @@ export async function POST(req: NextRequest) {
     const session = await getSession();
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (!isOrgAdmin(session.user.role)) {
+      return NextResponse.json({ error: "Only owners and administrators can do this." }, { status: 403 });
     }
 
     const body: unknown = await req.json().catch(() => null);
@@ -98,8 +101,12 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({
-      success: true,
-      message: `Simulated Slack alert sent to ${channelName || "#engineering-reviews"}.`,
+      success: dispatched,
+      message: dispatched
+        ? `Alert sent to ${channelName || "#engineering-reviews"}.`
+        : webhookUrl
+          ? "The webhook did not accept the alert. Check the address."
+          : "Nothing was sent: add a webhook URL first.",
       payload,
     });
   } catch (err: unknown) {

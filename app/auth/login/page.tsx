@@ -31,6 +31,7 @@ function LoginForm() {
   const router = useRouter();
   const mfaInputRef = useRef<HTMLInputElement>(null);
   const redirectTo = safeRedirectTarget(searchParams.get("from"));
+  const invited = searchParams.get("invited") === "1";
 
   useEffect(() => {
     if (mfaStep) mfaInputRef.current?.focus();
@@ -70,7 +71,7 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 font-humanist px-4 py-16">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 font-humanist px-4 py-16">
       <div className="w-full max-w-md space-y-6">
         {/* Logo */}
         <div className="text-center space-y-2">
@@ -78,30 +79,35 @@ function LoginForm() {
             <div className="w-9 h-9 rounded-xl bg-cyan-500 flex items-center justify-center text-slate-950 font-black text-lg">
               F
             </div>
-            <span className="text-xl font-bold text-white tracking-tight">ForgeFlow</span>
+            <span className="text-xl font-bold text-slate-900 tracking-tight">ForgeFlow</span>
           </Link>
-          <p className="text-xs text-slate-400 font-mono">Industrial AEO &amp; SEO Content Engine</p>
+          <p className="text-xs text-slate-500 font-mono">Industrial AEO &amp; SEO Content Engine</p>
         </div>
 
         {/* Card */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-5">
-          <div className="border-b border-slate-800 pb-3">
-            <h1 className="text-lg font-bold text-white">Sign In to Your Workspace</h1>
-            <p className="text-xs text-slate-400 mt-0.5">
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-5">
+          <div className="border-b border-slate-200 pb-3">
+            <h1 className="text-lg font-bold text-slate-900">Sign In to Your Workspace</h1>
+            <p className="text-xs text-slate-500 mt-0.5">
               Access your content pipeline, AEO analytics, and publishing queue.
             </p>
           </div>
 
           {error && (
-            <div role="alert" aria-live="assertive" className="p-3 rounded-lg bg-red-950/60 border border-red-800 text-red-200 text-xs">
+            <div role="alert" aria-live="assertive" className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
               {error}
             </div>
           )}
 
+          {invited && (
+            <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+              You joined the workspace. Sign in with your password and two-factor code.
+            </p>
+          )}
           <form onSubmit={handleSubmit} className="space-y-4" noValidate={mfaStep}>
             {mfaStep ? (
               <div className="space-y-2">
-                <label htmlFor="login-mfa" className="block text-xs font-medium text-slate-300">
+                <label htmlFor="login-mfa" className="block text-xs font-medium text-slate-600">
                   Two-factor authentication code
                 </label>
                 <input
@@ -114,7 +120,7 @@ function LoginForm() {
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value.trim())}
                   placeholder="123456"
-                  className="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white text-center text-lg tracking-[0.5em] font-mono placeholder:text-slate-700 focus:outline-none focus:border-cyan-500 transition"
+                  className="w-full px-3.5 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-center text-lg tracking-[0.5em] font-mono placeholder:text-slate-700 focus:outline-none focus:border-cyan-500 transition"
                 />
                 <p className="text-[11px] text-slate-500">
                   Open your authenticator app and enter the 6-digit code — or one of your recovery codes.
@@ -122,7 +128,7 @@ function LoginForm() {
                 <button
                   type="button"
                   onClick={() => { setMfaStep(false); setMfaCode(""); setError(""); }}
-                  className="text-[11px] text-cyan-400 hover:underline cursor-pointer"
+                  className="text-[11px] text-cyan-700 hover:underline cursor-pointer"
                 >
                   ← Use a different account
                 </button>
@@ -130,7 +136,7 @@ function LoginForm() {
             ) : (
             <>
             <div>
-              <label htmlFor="login-email" className="block text-xs font-medium text-slate-300 mb-1">
+              <label htmlFor="login-email" className="block text-xs font-medium text-slate-600 mb-1">
                 Work Email
               </label>
               <input
@@ -141,16 +147,16 @@ function LoginForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="engineer@company.com"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs placeholder:text-slate-600 focus:outline-none focus:border-cyan-500 transition"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs placeholder:text-slate-600 focus:outline-none focus:border-cyan-500 transition"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label htmlFor="login-password" className="text-xs font-medium text-slate-300">
+                <label htmlFor="login-password" className="text-xs font-medium text-slate-600">
                   Password
                 </label>
-                <Link href="/forgot-password" className="text-[11px] text-cyan-400 hover:underline">
+                <Link href="/forgot-password" className="text-[11px] text-cyan-700 hover:underline">
                   Forgot Password?
                 </Link>
               </div>
@@ -164,20 +170,20 @@ function LoginForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="w-full px-3.5 py-2.5 pr-16 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs placeholder:text-slate-600 focus:outline-none focus:border-cyan-500 transition"
+                className="w-full px-3.5 py-2.5 pr-16 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs placeholder:text-slate-600 focus:outline-none focus:border-cyan-500 transition"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
-                className="absolute inset-y-0 right-2 my-auto h-7 px-2 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white cursor-pointer"
+                className="absolute inset-y-0 right-2 my-auto h-7 px-2 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
               >
                 {showPassword ? "Hide" : "Show"}
               </button>
               </div>
               {capsLock && (
-                <p className="mt-1 text-[11px] text-amber-400" role="status">Caps Lock is on</p>
+                <p className="mt-1 text-[11px] text-amber-700" role="status">Caps Lock is on</p>
               )}
             </div>
             </>
@@ -192,31 +198,13 @@ function LoginForm() {
             </button>
           </form>
 
-          {/* SSO */}
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-800" />
-            </div>
-            <div className="relative flex justify-center text-[11px] font-mono">
-              <span className="bg-slate-900 px-3 text-slate-500">Enterprise SSO</span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled
-            className="w-full py-2.5 rounded-xl border border-slate-700 text-slate-500 text-xs font-medium cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            <span className="css-icon-lock text-xs"></span>
-            <span>Sign in with Okta SAML 2.0 (Enterprise only)</span>
-          </button>
         </div>
 
         {/* Register CTA */}
-        <p className="text-center text-xs text-slate-400">
+        <p className="text-center text-xs text-slate-500">
           No account yet?{" "}
-          <Link href="/auth/register" className="text-cyan-400 hover:underline font-medium">
-            Start your free 14-day pilot
+          <Link href="/auth/register" className="text-cyan-700 hover:underline font-medium">
+            Create a free account
           </Link>
         </p>
       </div>

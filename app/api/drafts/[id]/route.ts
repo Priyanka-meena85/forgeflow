@@ -98,9 +98,25 @@ export async function PUT(
     const updatedTitle = typeof title === "string" ? title.trim().slice(0, 240) : existing.title;
     const updatedSummary = typeof summary === "string" ? summary.trim().slice(0, 3000) : existing.summary;
 
+    const contentChanged =
+      updatedTitle !== existing.title ||
+      updatedSummary !== existing.summary ||
+      updatedSections !== existing.sectionsJson ||
+      updatedFaqs !== existing.faqsJson ||
+      updatedSchema !== existing.schemaJson;
+    const needsReview = contentChanged && (existing.status === "APPROVED" || existing.status === "PUBLISHED");
+    if (contentChanged) {
+      // An engineer signed off the old text, not this one.
+      const review = await db.pageReview.findUnique({ where: { draftId: existing.id } });
+      if (review?.status === "APPROVED") {
+        await db.pageReview.update({ where: { draftId: existing.id }, data: { status: "PENDING" } });
+      }
+    }
+
     const updated = await db.draft.update({
       where: { id: existing.id },
       data: {
+        ...(needsReview ? { status: "IN_REVIEW" as const } : {}),
         title: updatedTitle,
         summary: updatedSummary,
         sectionsJson: updatedSections,
@@ -114,7 +130,7 @@ export async function PUT(
     const prevRevisions = await db.contentRevision.findMany({
       where: { draftId: existing.id },
     });
-    const nextRevNum = (prevRevisions[0]?.revisionNumber ?? 0) + 1;
+    const nextRevNum = prevRevisions.reduce((max, r) => Math.max(max, r.revisionNumber), 0) + 1;
 
     // Create persistent ContentRevision
     await db.contentRevision.create({
@@ -151,6 +167,9 @@ export async function DELETE(
       where: { id, organizationId: user.organizationId },
     });
     if (!draft) return errorResponse("Draft not found.", 404);
+    if (user.role !== "OWNER" && user.role !== "ADMIN" && draft.authorId !== user.id) {
+      return errorResponse("Only the author or an administrator can delete this draft.", 403);
+    }
 
     await db.draft.delete({ where: { id: draft.id } });
 

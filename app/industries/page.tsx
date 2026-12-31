@@ -90,13 +90,13 @@ export default function IndustriesIndexPage() {
                     type="button"
                     onClick={() => setSelectedCategory(cat)}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${selectedCategory === cat
-                      ? "bg-slate-900 text-white shadow-xs"
+                      ? "bg-sky-600 text-white shadow-xs"
                       : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
                       }`}
                   >
                     <span>{cat}</span>
                     <span
-                      className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${selectedCategory === cat ? "bg-slate-700 text-slate-200" : "bg-slate-100 text-slate-500"
+                      className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${selectedCategory === cat ? "bg-slate-100 text-slate-800" : "bg-slate-100 text-slate-500"
                         }`}
                     >
                       {count}
@@ -226,44 +226,36 @@ export default function IndustriesIndexPage() {
             </div>
 
             {/* Column 4: Standards Governance Card */}
-            <div className="bg-slate-900 rounded-2xl p-5 text-white flex flex-col justify-between border border-slate-800 shadow-md">
+            <div className="bg-white rounded-2xl p-5 text-slate-900 flex flex-col justify-between border border-slate-200 shadow-md">
               <div className="space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                  <span className="text-[10px] font-mono uppercase font-bold text-slate-400 tracking-wider">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                  <span className="text-[10px] font-mono uppercase font-bold text-slate-500 tracking-wider">
                     Standards Governance
                   </span>
-                  <span className="text-[9px] font-mono bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded border border-emerald-800">
+                  <span className="text-[9px] font-mono bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200">
                     Zero Risk
                   </span>
                 </div>
-                <ul className="space-y-2 text-xs text-slate-300">
+                <ul className="space-y-2 text-xs text-slate-600">
                   <li className="flex items-center gap-2">
-                    <span className="css-icon-check text-emerald-400"></span>
+                    <span className="css-icon-check text-emerald-700"></span>
                     <span>ASHRAE 90.1 &amp; Standard 15</span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <span className="css-icon-check text-emerald-400"></span>
+                    <span className="css-icon-check text-emerald-700"></span>
                     <span>3-A Sanitary Standard 02-12</span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <span className="css-icon-check text-emerald-400"></span>
+                    <span className="css-icon-check text-emerald-700"></span>
                     <span>IATF 16949 / ISO 9001</span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <span className="css-icon-check text-emerald-400"></span>
+                    <span className="css-icon-check text-emerald-700"></span>
                     <span>ISO 230-3 Spindle Thermal</span>
                   </li>
                 </ul>
               </div>
 
-              <div className="pt-4 border-t border-slate-800">
-                <Link
-                  href="/features#standards-crosswalk"
-                  className="block w-full py-2.5 px-3 text-center bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
-                >
-                  View Global Crosswalk &rarr;
-                </Link>
-              </div>
             </div>
           </div>
         </div>
@@ -349,7 +341,7 @@ export default function IndustriesIndexPage() {
                 </div>
                 <Link
                   href={`/industries/${sector.slug}`}
-                  className="px-4 py-2 rounded-xl bg-slate-900 group-hover:bg-sky-600 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="px-4 py-2 rounded-xl bg-sky-600 group-hover:bg-sky-600 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <span>Explore Sector Taxonomy</span>
                   <span>&rarr;</span>
@@ -425,16 +417,16 @@ export default function IndustriesIndexPage() {
       </section>
 
       {/* Enterprise CTA */}
-      <section className="py-16 bg-slate-900 text-white border-t border-slate-800">
+      <section className="py-16 bg-white text-slate-900 border-t border-slate-200">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center space-y-4">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-950 text-emerald-400 border border-emerald-800">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
             <span>CUSTOM PROPRIETARY TAXONOMIES</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-black font-humanist">
             Don&apos;t See Your Exact Equipment Line?
           </h2>
-          <p className="text-xs sm:text-sm text-slate-400 max-w-xl mx-auto leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-500 max-w-xl mx-auto leading-relaxed">
             Our engineering ingestion pipeline converts your existing CAD files, PDF manuals, and ERP master data into custom vertical taxonomies in under 48 hours.
           </p>
           <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
@@ -446,7 +438,7 @@ export default function IndustriesIndexPage() {
             </Link>
             <Link
               href="/pricing"
-              className="px-6 py-3 rounded-xl border border-slate-700 hover:bg-slate-800 text-slate-200 text-xs font-bold transition cursor-pointer"
+              className="px-6 py-3 rounded-xl border border-slate-200 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer"
             >
               Review Pricing Plans
             </Link>

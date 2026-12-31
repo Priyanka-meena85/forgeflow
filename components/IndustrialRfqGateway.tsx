@@ -60,30 +60,30 @@ export function IndustrialRfqGateway({
   };
 
   return (
-    <div className="rounded-2xl border-2 border-cyan-800/80 bg-slate-950 p-6 text-slate-100 font-humanist shadow-2xl relative overflow-hidden">
-      <div className="absolute top-0 right-0 px-3 py-1 bg-cyan-950 border-b border-l border-cyan-700/80 rounded-bl-xl text-[10px] font-mono text-cyan-300 font-bold uppercase tracking-wider">
+    <div className="rounded-2xl border-2 border-cyan-200 bg-slate-50 p-6 text-slate-900 font-humanist shadow-2xl relative overflow-hidden">
+      <div className="absolute top-0 right-0 px-3 py-1 bg-cyan-50 border-b border-l border-cyan-200 rounded-bl-xl text-[10px] font-mono text-cyan-700 font-bold uppercase tracking-wider">
         {sourceEngine}
       </div>
 
       <div className="space-y-2 mb-5">
-        <span className="text-[11px] font-mono text-cyan-400 font-bold uppercase tracking-wider">
+        <span className="text-[11px] font-mono text-cyan-700 font-bold uppercase tracking-wider">
           Direct Engineering RFQ Gateway
         </span>
-        <h3 className="text-xl font-bold text-white">
+        <h3 className="text-xl font-bold text-slate-900">
           Request Production Quote &amp; Material Test Report (MTR)
         </h3>
-        <p className="text-xs text-slate-400">
-          Component: <strong className="text-slate-200">{partName}</strong> (Spec ID: <code className="text-cyan-400 font-mono">{partNumber}</code>)
+        <p className="text-xs text-slate-500">
+          Component: <strong className="text-slate-800">{partName}</strong> (Spec ID: <code className="text-cyan-700 font-mono">{partNumber}</code>)
         </p>
       </div>
 
       {submitted ? (
-        <div className="py-6 text-center space-y-3 bg-slate-900/60 rounded-xl border border-emerald-900/60 p-4">
-          <div className="w-10 h-10 rounded-full bg-emerald-950 border border-emerald-500 text-emerald-400 flex items-center justify-center mx-auto text-lg font-bold font-mono">
+        <div className="py-6 text-center space-y-3 bg-white rounded-xl border border-emerald-200 p-4">
+          <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-500 text-emerald-700 flex items-center justify-center mx-auto text-lg font-bold font-mono">
             OK
           </div>
-          <div className="text-sm font-bold text-white">Engineering RFQ Dispatched</div>
-          <p className="text-xs text-slate-300 max-w-sm mx-auto">
+          <div className="text-sm font-bold text-slate-900">Engineering RFQ Dispatched</div>
+          <p className="text-xs text-slate-600 max-w-sm mx-auto">
             Your production tolerance requirements and MTR request have been submitted directly to the certified applications engineering desk.
           </p>
         </div>
@@ -91,7 +91,7 @@ export function IndustrialRfqGateway({
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-medium text-slate-400 mb-1">
+              <label className="block text-[11px] font-medium text-slate-500 mb-1">
                 Corporate Engineering Email *
               </label>
               <input
@@ -100,12 +100,12 @@ export function IndustrialRfqGateway({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="lead.engineer@oem.com"
-                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs placeholder:text-slate-600 focus:outline-none focus:border-cyan-500"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs placeholder:text-slate-600 focus:outline-none focus:border-cyan-500"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-400 mb-1">
+              <label className="block text-[11px] font-medium text-slate-500 mb-1">
                 Company / Plant Name *
               </label>
               <input
@@ -114,19 +114,19 @@ export function IndustrialRfqGateway({
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
                 placeholder="e.g. Caterpillar Aurora Plant"
-                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs placeholder:text-slate-600 focus:outline-none focus:border-cyan-500"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs placeholder:text-slate-600 focus:outline-none focus:border-cyan-500"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-400 mb-1">
+            <label className="block text-[11px] font-medium text-slate-500 mb-1">
               Estimated Production Batch Size
             </label>
             <select
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-cyan-500"
+              className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs focus:outline-none focus:border-cyan-500"
             >
               <option value="Prototypes (1 - 50 units)">Prototypes (1 - 50 units)</option>
               <option value="Pilot Production (50 - 500 units)">Pilot Production (50 - 500 units)</option>

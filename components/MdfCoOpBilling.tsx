@@ -206,7 +206,7 @@ export function MdfCoOpBilling() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider transition cursor-pointer shadow-sm disabled:opacity-50"
+            className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs uppercase tracking-wider transition cursor-pointer shadow-sm disabled:opacity-50"
           >
             {submitting ? "Verifying OEM Budget…" : "Submit Claim for Reimbursement"}
           </button>

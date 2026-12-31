@@ -87,7 +87,7 @@ export function DeveloperApiPortal() {
       });
       const data = await res.json();
       if (res.ok) {
-        setWebhookResult(JSON.stringify(data.simulatedPayload, null, 2));
+        setWebhookResult(JSON.stringify(data.sentPayload, null, 2));
         setActionMsg(data.message);
       } else {
         setActionMsg(data.error || "Webhook test failed.");
@@ -106,7 +106,7 @@ export function DeveloperApiPortal() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-900 text-sky-400">
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-white text-sky-700">
                 REST v1 &bull; WEBHOOKS
               </span>
               <span className="text-[11px] text-slate-500 font-mono">Bearer Token Auth</span>
@@ -238,15 +238,15 @@ export function DeveloperApiPortal() {
                 type="button"
                 onClick={handleTestWebhook}
                 disabled={webhookTesting}
-                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50"
               >
                 {webhookTesting ? "Dispatching…" : "Dispatch Test Event"}
               </button>
             </div>
 
             {webhookResult && (
-              <div className="rounded-xl bg-slate-950 p-3.5 text-emerald-400 font-mono text-[11px] overflow-x-auto space-y-1">
-                <p className="text-slate-400 text-[10px] uppercase font-bold">Simulated Response Payload (HTTP 200 OK):</p>
+              <div className="rounded-xl bg-slate-50 p-3.5 text-emerald-700 font-mono text-[11px] overflow-x-auto space-y-1">
+                <p className="text-slate-500 text-[10px] uppercase font-bold">Simulated Response Payload (HTTP 200 OK):</p>
                 <pre>{webhookResult}</pre>
               </div>
             )}
@@ -310,9 +310,9 @@ export function DeveloperApiPortal() {
           </form>
 
           {/* Quick cURL Example */}
-          <div className="rounded-2xl border border-slate-200 bg-slate-900 p-4 text-white space-y-2 text-xs font-mono">
-            <span className="text-[10px] text-sky-400 font-bold uppercase">Quick Curl Ingestion</span>
-            <pre className="text-[10px] text-slate-300 overflow-x-auto bg-slate-950 p-2.5 rounded-lg leading-relaxed">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 space-y-2 text-xs font-mono">
+            <span className="text-[10px] text-sky-700 font-bold uppercase">Quick Curl Ingestion</span>
+            <pre className="text-[10px] text-slate-600 overflow-x-auto bg-slate-50 p-2.5 rounded-lg leading-relaxed">
 {`curl -X POST http://localhost:8080/api/drafts \\
   -H "Authorization: Bearer ff_live_..." \\
   -H "Content-Type: application/json" \\

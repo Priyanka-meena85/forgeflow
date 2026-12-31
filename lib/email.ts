@@ -685,3 +685,14 @@ export async function sendExecutiveWeeklyDigestEmail({
   const text = `Weekly Executive Digest for ${organizationName}\nAEO Score: ${aeoScore}/100\nInfluenced Revenue: ${influencedRevenue}\nPrimary Citations: ${primaryCitationsCount}\nTop Accounts: ${topAccounts.join(", ")}`;
   return sendEmail({ to, subject, html, text });
 }
+
+/** Sent instead of an error when someone signs up with an email that already has an account. */
+export async function sendAccountExistsEmail(to: string) {
+  const link = `${getAppUrl()}/forgot-password`;
+  return sendEmail({
+    to,
+    subject: "You already have a ForgeFlow account",
+    text: `Someone tried to sign up with this email, which already has an account. To get back in, or to finish setting it up, reset your password: ${link}\n\nIf this was not you, ignore this email.`,
+    html: `<p>Someone tried to sign up with this email, which already has an account.</p><p><a href="${escapeHtml(link)}">Reset your password</a> to get back in or finish setting it up.</p><p>If this was not you, ignore this email.</p>`,
+  });
+}

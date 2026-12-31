@@ -48,6 +48,8 @@ export type TabKey =
 export type QAStatus = "Pass" | "Review" | "Fail";
 
 export type ExpertReviewer = {
+  userId?: string | null;
+  organizationId?: string;
   id: string;
   name: string;
   jobTitle: string;

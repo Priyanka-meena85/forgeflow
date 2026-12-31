@@ -15,9 +15,12 @@ export async function POST(request: Request) {
   const plan = typeof planRaw === "string" && planRaw.length <= 32 ? planRaw.toLowerCase() : "pilot";
 
   const targetPlan = PLAN_CONFIGS[plan] || PLAN_CONFIGS.pilot;
+  const cycle = (body as { cycle?: unknown } | null)?.cycle === "monthly" ? "monthly" : "annual";
 
   // Development / Demo Mode Mock Checkout (if Stripe Secret Key is not configured)
   if (!process.env.STRIPE_SECRET_KEY) {
+    // Never hand out paid plans for free on a live deployment.
+    if (process.env.NODE_ENV === "production") return errorResponse("Billing is not configured yet.", 503);
     if (user.organizationId) {
       await db.organization.update({
         where: { id: user.organizationId },
@@ -36,15 +39,13 @@ export async function POST(request: Request) {
     });
   }
 
-  const priceId =
-    plan === "growth"
-      ? process.env.STRIPE_GROWTH_PRICE_ID
-      : plan === "fleet"
-      ? process.env.STRIPE_FLEET_PRICE_ID
-      : process.env.STRIPE_STARTER_PRICE_ID || process.env.STRIPE_PILOT_PRICE_ID;
+  // One Stripe price per plan and billing cycle. There is deliberately no fallback to a price of
+  // unknown cycle, which could charge something other than what the customer chose.
+  const tier = plan === "growth" ? "GROWTH" : plan === "starter" || plan === "pilot" ? "STARTER" : null;
+  const priceId = tier ? process.env[`STRIPE_PRICE_${tier}_${cycle.toUpperCase()}`]?.trim() : undefined;
 
   if (!priceId) {
-    console.error(`Stripe price ID is not configured for plan ${plan}.`);
+    console.error(`Stripe price ID is not configured for plan ${plan} (${cycle}).`);
     return errorResponse("Checkout is not available for this plan.", 503);
   }
 
@@ -57,8 +58,8 @@ export async function POST(request: Request) {
     line_items: [{ price: priceId, quantity: 1 }],
     customer_email: user.email,
     client_reference_id: user.organizationId,
-    metadata: { organizationId: user.organizationId, plan: targetPlan.id },
-    subscription_data: { metadata: { organizationId: user.organizationId, plan: targetPlan.id } },
+    metadata: { organizationId: user.organizationId, plan: targetPlan.id, cycle },
+    subscription_data: { metadata: { organizationId: user.organizationId, plan: targetPlan.id, cycle } },
     success_url: `${origin}/?billing=success&plan=${targetPlan.id}`,
     cancel_url: `${origin}/?billing=cancelled`,
     });
