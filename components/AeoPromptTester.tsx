@@ -341,7 +341,7 @@ export function AeoPromptTester() {
                 <p className="text-xs font-semibold text-slate-600 mb-1.5">
                   Snippet that would be extracted:
                 </p>
-                <div className="rounded-lg bg-slate-900 p-3 text-xs font-mono text-cyan-400">
+                <div className="rounded-lg bg-white p-3 text-xs font-mono text-cyan-700">
                   {activeRes.pageSnippetUsed}
                 </div>
               </div>

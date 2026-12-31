@@ -35,16 +35,17 @@ export default function HomePage() {
   return (
     <>
       {currentUser && (
-        <div className="bg-cyan-950/90 border-b border-cyan-800 text-cyan-200 text-xs py-2 px-4 text-center font-humanist flex items-center justify-center gap-3 sticky top-0 z-50 backdrop-blur-sm">
-          <span>
-            Signed in as <strong>{currentUser.email}</strong> ({currentUser.organization.name})
+        <div className="bg-cyan-50 border-b border-cyan-200 text-cyan-700 text-xs py-2 px-3 font-humanist flex items-center justify-between sm:justify-center gap-3 backdrop-blur-sm">
+          <span className="min-w-0 truncate">
+            Signed in as <strong>{currentUser.email}</strong>
+            <span className="hidden md:inline"> ({currentUser.organization.name})</span>
           </span>
           <button
             type="button"
             onClick={() => router.push("/dashboard")}
-            className="px-3 py-1 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg text-[11px] uppercase tracking-wider transition cursor-pointer"
+            className="px-3 py-1 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg text-[11px] uppercase tracking-wider whitespace-nowrap shrink-0 transition cursor-pointer"
           >
-            Open Mission Control Console &rarr;
+            Open <span className="hidden sm:inline">Mission Control </span>Console &rarr;
           </button>
         </div>
       )}

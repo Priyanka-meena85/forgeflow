@@ -88,7 +88,7 @@ export function EnterpriseInvoicingManager({ invoices, onRefresh, onActionMessag
         <button
           type="button"
           onClick={() => setShowModal(true)}
-          className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 transition cursor-pointer"
+          className="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 transition cursor-pointer"
         >
           <span>+ Issue Net-30 Purchase Order</span>
         </button>
@@ -241,7 +241,7 @@ export function EnterpriseInvoicingManager({ invoices, onRefresh, onActionMessag
                   type="button"
                   disabled={isSubmitting || !companyName.trim() || !email.trim()}
                   onClick={handleSubmit}
-                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold shadow-sm"
+                  className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold shadow-sm"
                 >
                   {isSubmitting ? "Generating Invoice…" : "Issue Official Net-30 Invoice"}
                 </button>

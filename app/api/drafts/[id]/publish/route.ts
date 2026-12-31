@@ -5,7 +5,6 @@ import { db } from "@/lib/db";
 import { serializeDraft } from "@/lib/drafts";
 import { errorResponse } from "@/lib/http";
 import { logAuditEvent } from "@/lib/audit";
-import { safeFetch } from "@/lib/ssrf";
 
 export async function POST(
   request: Request,
@@ -42,62 +41,21 @@ export async function POST(
     }
 
     const body: unknown = await request.json().catch(() => null);
-    const { targetCms, targetUrl, webhookUrl, integrationId } = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+    const { integrationId } = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
 
-    // 1-Click Direct CMS Publishing Integration
-    let cmsDispatchResult: { provider?: string; publishedUrl?: string; message?: string } | null = null;
+    // Throws if the page did not reach the CMS, so a failed send is never recorded as published.
+    const { publishDraftToCms, PublishError } = await import("@/lib/cmsPublishing");
+    let pub;
     try {
-      const { publishDraftToCms } = await import("@/lib/cmsPublishing");
-      const pub = await publishDraftToCms({
+      pub = await publishDraftToCms({
         draftId: draft.id,
-        integrationId: typeof integrationId === "string" ? integrationId : undefined,
+        integrationId: typeof integrationId === "string" && integrationId ? integrationId : undefined,
         userId: user.id,
         userRole: user.role,
       });
-      cmsDispatchResult = pub;
-    } catch (cmsErr) {
-      console.warn("CMS dispatch warning:", cmsErr);
-    }
-
-    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:8080").replace(/\/+$/, "");
-    const slug = draft.title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-    const safeTargetUrl =
-      typeof targetUrl === "string" && /^https?:\/\//i.test(targetUrl.trim()) && targetUrl.trim().length <= 2048
-        ? targetUrl.trim()
-        : null;
-    const publishedUrl = cmsDispatchResult?.publishedUrl || safeTargetUrl || `${appUrl}/articles/${slug}`;
-
-    // Optional: Dispatch to real CMS Webhook (Zapier, Make, Webflow, WordPress REST API)
-    let webhookStatus: string | null = null;
-    if (typeof webhookUrl === "string" && (webhookUrl.startsWith("http://") || webhookUrl.startsWith("https://"))) {
-      try {
-        const sections = JSON.parse(draft.sectionsJson);
-        const faqs = JSON.parse(draft.faqsJson);
-        const whRes = await safeFetch(webhookUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-ForgeFlow-Event": "draft.published" },
-          body: JSON.stringify({
-            event: "draft.published",
-            id: draft.id,
-            title: draft.title,
-            slug,
-            vertical: draft.vertical,
-            summary: draft.summary,
-            sections,
-            faqs,
-            schemaJson: draft.schemaJson,
-            targetCms: typeof targetCms === "string" ? targetCms : "Custom Webhook",
-            timestamp: new Date().toISOString(),
-          }),
-        });
-        webhookStatus = `Webhook dispatched: HTTP ${whRes.status}`;
-      } catch (whErr) {
-        console.warn("Publish webhook dispatch failed:", whErr);
-        webhookStatus = "Webhook error: Dispatch failed";
-      }
+    } catch (error) {
+      if (error instanceof PublishError) return errorResponse(error.message, 409);
+      throw error;
     }
 
     const updated = await db.draft.update({
@@ -105,8 +63,8 @@ export async function POST(
       data: {
         status: DraftStatus.PUBLISHED,
         publishedAt: new Date(),
-        publishedUrl,
-        reviewComment: `Published via ${typeof targetCms === "string" ? targetCms : "Direct Pipeline"} to ${publishedUrl}${webhookStatus ? ` (${webhookStatus})` : ""}`,
+        publishedUrl: pub.publishedUrl,
+        reviewComment: `Sent to ${pub.integrationName}`,
       },
     });
 
@@ -117,16 +75,16 @@ export async function POST(
       action: "DRAFT_PUBLISHED",
       resourceType: "DRAFT",
       resourceId: draft.id,
-      metadata: { publishedUrl, targetCms, webhookStatus, reviewerName: pageReview.reviewer.name },
-      details: `Draft published to ${publishedUrl} with verified PE sign-off.`,
+      metadata: { publishedUrl: pub.publishedUrl, integrationId: pub.integrationId, reviewerName: pageReview.reviewer.name },
+      details: `Draft sent to ${pub.integrationName} after engineer sign-off.`,
     });
 
     return NextResponse.json({
       success: true,
       draft: serializeDraft(updated),
-      publishedUrl,
-      webhookStatus,
-      message: `Draft "${updated.title}" successfully published.`,
+      publishedUrl: pub.publishedUrl,
+      provider: pub.provider,
+      message: pub.message,
     });
   } catch (error) {
     console.error("Publish draft error:", error);

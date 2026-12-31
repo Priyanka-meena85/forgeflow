@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, isOrgAdmin } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
 
 export interface AttributedDeal {
@@ -86,6 +86,9 @@ export async function POST(req: NextRequest) {
     const session = await getSession();
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (!isOrgAdmin(session.user.role)) {
+      return NextResponse.json({ error: "Only owners and administrators can do this." }, { status: 403 });
     }
 
     const body = await req.json().catch(() => ({}));

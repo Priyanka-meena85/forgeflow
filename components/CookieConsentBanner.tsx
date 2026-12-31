@@ -80,41 +80,42 @@ export function CookieConsentBanner() {
     <div
       role="region"
       aria-label="Cookie Consent"
-      className="fixed bottom-0 inset-x-0 z-50 p-4 sm:p-6 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 shadow-2xl text-slate-200 font-humanist animate-fade-in"
+      className="fixed bottom-0 inset-x-0 z-50 max-h-[80dvh] overflow-y-auto p-3 sm:p-5 bg-white backdrop-blur-md border-t border-slate-200 shadow-2xl text-slate-800 font-humanist animate-fade-in"
     >
-      <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2.5 md:gap-4">
         <div className="space-y-1 text-center md:text-left">
           <div className="flex items-center justify-center md:justify-start gap-2">
             <span className="w-2 h-2 rounded-full bg-cyan-400"></span>
-            <span className="text-xs font-bold text-white uppercase tracking-wider font-mono">
+            <span className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono">
               Industrial Privacy &amp; Cookie Notice
             </span>
           </div>
-          <p className="text-xs text-slate-300 max-w-3xl leading-relaxed">
-            ForgeFlow utilizes strictly necessary cookies to ensure system security, auth token persistence, and CAD parsing session state. We use anonymized analytics to measure answer engine indexation telemetry. Read our{" "}
-            <Link href="/privacy" className="text-cyan-400 hover:underline">
+          <p className="text-xs text-slate-600 max-w-3xl leading-relaxed">
+            We use necessary cookies to keep you signed in and secure, plus optional anonymized analytics.
+            <span className="hidden md:inline"> These measure answer engine indexation telemetry.</span> Read our{" "}
+            <Link href="/privacy" className="text-cyan-700 hover:underline">
               Privacy Policy
             </Link>{" "}
             and{" "}
-            <Link href="/terms" className="text-cyan-400 hover:underline">
+            <Link href="/terms" className="text-cyan-700 hover:underline">
               Terms
             </Link>
             .
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0 flex-wrap justify-center">
+        <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:shrink-0 sm:items-center sm:justify-center sm:gap-2.5">
           <button
             type="button"
             onClick={() => setShowPreferences(!showPreferences)}
-            className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-700 hover:bg-slate-800 text-slate-300 hover:text-white transition cursor-pointer"
+            className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition cursor-pointer"
           >
             Preferences
           </button>
           <button
             type="button"
             onClick={handleDeclineOptional}
-            className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-700 hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer"
+            className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 hover:bg-slate-200 text-slate-500 hover:text-slate-900 transition cursor-pointer"
           >
             Reject Optional
           </button>
@@ -129,21 +130,21 @@ export function CookieConsentBanner() {
       </div>
 
       {showPreferences && (
-        <div className="mt-4 pt-4 border-t border-slate-800 max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800 flex items-center justify-between">
+        <div className="mt-4 pt-4 border-t border-slate-200 max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
             <div>
-              <div className="font-bold text-white">Essential System Cookies</div>
-              <div className="text-[11px] text-slate-400">Required for RLS auth, CSRF &amp; workspace routing.</div>
+              <div className="font-bold text-slate-900">Essential System Cookies</div>
+              <div className="text-[11px] text-slate-500">Required for RLS auth, CSRF &amp; workspace routing.</div>
             </div>
-            <span className="text-[10px] font-mono font-bold text-cyan-400 bg-cyan-950/80 px-2 py-0.5 rounded border border-cyan-800">
+            <span className="text-[10px] font-mono font-bold text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded border border-cyan-200">
               ALWAYS ON
             </span>
           </div>
 
-          <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800 flex items-center justify-between">
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
             <div>
-              <div className="font-bold text-white">Telemetry &amp; Diagnostics</div>
-              <div className="text-[11px] text-slate-400">Anonymized performance and error reporting.</div>
+              <div className="font-bold text-slate-900">Telemetry &amp; Diagnostics</div>
+              <div className="text-[11px] text-slate-500">Anonymized performance and error reporting.</div>
             </div>
             <input
               type="checkbox"
@@ -153,10 +154,10 @@ export function CookieConsentBanner() {
             />
           </div>
 
-          <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800 flex items-center justify-between">
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
             <div>
-              <div className="font-bold text-white">Conversion Optimization</div>
-              <div className="text-[11px] text-slate-400">Measures demo requests &amp; pilot onboarding attribution.</div>
+              <div className="font-bold text-slate-900">Conversion Optimization</div>
+              <div className="text-[11px] text-slate-500">Measures demo requests &amp; pilot onboarding attribution.</div>
             </div>
             <div className="flex items-center gap-3">
               <input

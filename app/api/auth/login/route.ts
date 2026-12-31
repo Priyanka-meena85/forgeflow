@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server";
+import { sendVerificationEmail } from "@/lib/email";
+import { generateSecureToken } from "@/lib/tokens";
+import { NextResponse, after } from "next/server";
 import { createSession, isUserDisabled, verifyPasswordOrDummy } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { errorResponse } from "@/lib/http";
@@ -20,6 +22,7 @@ type LoginUser = {
   passwordHash: string;
   emailVerified: Date | string | null;
   organizationId: string;
+  verificationRequired?: boolean | null;
   mfaEnabled?: boolean | null;
   mfaSecret?: string | null;
   mfaRecoveryCodes?: string | null;
@@ -33,6 +36,19 @@ type LoginUser = {
     website?: string | null;
   } | null;
 };
+
+async function resendVerification(userId: string, email: string) {
+  try {
+    if (!(await checkRateLimit(`resend-verify:${userId}`, 3, 60 * 60)).success) return;
+    await db.verificationToken.deleteMany({ where: { userId } });
+    const { token, tokenHash } = generateSecureToken();
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await db.verificationToken.create({ data: { tokenHash, userId, email, expiresAt } });
+    await sendVerificationEmail({ to: email, token, name: email });
+  } catch (error) {
+    console.error("Could not resend verification email:", error);
+  }
+}
 
 export async function POST(request: Request) {
   try {
@@ -69,10 +85,16 @@ export async function POST(request: Request) {
     })) as LoginUser | null;
 
     const passwordOk = await verifyPasswordOrDummy(password, user?.passwordHash);
-    if (!user || !passwordOk) {
+    // An unverified signup is answered exactly like a wrong password (see register).
+    const unverified = Boolean(user?.verificationRequired && !user.emailVerified);
+    if (user && passwordOk && unverified) {
+      // Sent after the response, so the reply and its timing match a wrong password.
+      after(() => resendVerification(user.id, user.email));
+    }
+    if (!user || !passwordOk || unverified) {
       await recordFailure(accountKey, ACCOUNT_WINDOW_SECONDS);
       logger.warn("auth.login_failed", { metadata: { ip, reason: user ? "bad_password" : "unknown_email" } });
-      return errorResponse("Email or password is incorrect.", 401);
+      return errorResponse("Email or password is incorrect. If you just signed up, check your email for the verification link.", 401);
     }
 
     if (isUserDisabled(user)) {

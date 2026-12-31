@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession, isOrgAdmin } from "@/lib/auth";
-import { assertSafeUrl } from "@/lib/ssrf";
+import { assertSafeUrl, safeFetch } from "@/lib/ssrf";
 import { recordAuditLog } from "@/lib/audit";
 import { AVAILABLE_API_SCOPES as AVAILABLE_SCOPES, createApiKey, listApiKeys, revokeApiKey } from "@/lib/apiKeys";
 
@@ -54,6 +54,20 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Provide a valid public HTTP/HTTPS webhook target URL." }, { status: 400 });
       }
 
+      const sentPayload = { event: "webhook.test", organizationId: orgId, timestamp: new Date().toISOString() };
+      let status = 0;
+      try {
+        const response = await safeFetch(webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(sentPayload),
+          signal: AbortSignal.timeout(5000),
+        });
+        status = response.status;
+      } catch {
+        status = 0;
+      }
+
       await recordAuditLog({
         organizationId: orgId,
         userId: session.user.id,
@@ -61,21 +75,13 @@ export async function POST(req: NextRequest) {
         action: "WEBHOOK_PING_TESTED",
         resourceType: "DEVELOPER_PORTAL",
         resourceId: webhookUrl,
-        metadata: { target: webhookUrl },
-        details: { summary: `Simulated spec publication ping to ${webhookUrl}` },
+        metadata: { target: webhookUrl, status },
       });
 
-      return NextResponse.json({
-        success: true,
-        message: `Dispatched test payload to ${webhookUrl}. Handshake verified HTTP 200.`,
-        simulatedPayload: {
-          event: "draft.engineering_approved",
-          specId: "draft_sv5000_automotive",
-          reviewer: "Dr. Marcus Vance, PE",
-          toleranceVerification: "PASSED",
-          timestamp: new Date().toISOString(),
-        },
-      });
+      if (status < 200 || status >= 300) {
+        return NextResponse.json({ error: status ? `Your endpoint answered HTTP ${status}.` : "Could not reach that address." }, { status: 502 });
+      }
+      return NextResponse.json({ success: true, message: `Test delivered. Your endpoint answered HTTP ${status}.`, sentPayload });
     }
 
     // Key creation

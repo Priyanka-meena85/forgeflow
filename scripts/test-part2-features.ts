@@ -80,17 +80,13 @@ async function runPart2Tests() {
   // TEST 5: 1-Click Direct CMS Publishing
   // ---------------------------------------------------------------------------
   console.log("▶ [Test 5] 1-Click Direct CMS Publishing Pipeline...");
-  const pubResult = await publishDraftToCms({
-    draftId: "seed-draft-automotive",
-    userId: "seed-usr-admin",
-    userRole: "OWNER",
-  });
-
-  if (pubResult.success && pubResult.publishedUrl.includes("accudrive")) {
-    console.log(`  ✔ Published to CMS (${pubResult.provider} - ${pubResult.integrationName}) -> ${pubResult.publishedUrl}`);
+  // The seeded connector is not a real CMS, so publishing must fail rather than claim success.
+  try {
+    await publishDraftToCms({ draftId: "seed-draft-automotive", userId: "seed-usr-admin", userRole: "OWNER" });
+    console.error("  ❌ CMS publishing reported success without a reachable CMS.");
+  } catch (error) {
+    console.log(`  ✔ Publishing refused honestly: ${(error as Error).message}`);
     passedCount++;
-  } else {
-    console.error("  ❌ CMS Publishing failed:", pubResult);
   }
 
   // ---------------------------------------------------------------------------

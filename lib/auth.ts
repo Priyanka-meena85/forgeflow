@@ -160,3 +160,14 @@ export function validatePasswordStrength(password: string, email?: string): stri
 export async function revokeAllSessions(userId: string) {
   await db.session.deleteMany({ where: { userId } });
 }
+
+/** Sessions of one user, newest first, with the caller's own marked. */
+export async function listSessions(userId: string) {
+  const token = (await cookies()).get(sessionCookie)?.value;
+  const currentHash = token ? tokenDigest(token) : null;
+  const sessions = await db.session.findMany({ where: { userId } });
+  return sessions
+    .filter((s) => s.expiresAt > new Date())
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .map((s) => ({ id: s.id, createdAt: s.createdAt, expiresAt: s.expiresAt, current: s.tokenHash === currentHash }));
+}

@@ -1,3 +1,4 @@
+import { resolveReviewerUser } from "@/lib/reviewerLink";
 import { NextResponse } from "next/server";
 import { getSessionUser, isOrgAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -42,6 +43,7 @@ export async function PUT(
       linkedInUrl,
       photoUrl,
       bio,
+      userEmail,
     } = body as Record<string, unknown>;
 
     if (
@@ -77,9 +79,17 @@ export async function PUT(
       return errorResponse("Reviewer not found.", 404);
     }
 
+    let linkedUserId: string | undefined;
+    if (userEmail !== undefined) {
+      const link = await resolveReviewerUser(userEmail, user.organizationId, existing.id);
+      if ("error" in link) return errorResponse(link.error, 400);
+      linkedUserId = link.userId;
+    }
+
     const updated = await db.expertReviewer.update({
       where: { id },
       data: {
+        ...(linkedUserId ? { userId: linkedUserId } : {}),
         ...(typeof name === "string" ? { name: name.trim() } : {}),
         ...(typeof jobTitle === "string" ? { jobTitle: jobTitle.trim() } : {}),
         ...(typeof credentials === "string" ? { credentials: credentials.trim() } : {}),

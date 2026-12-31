@@ -78,34 +78,7 @@ Analyze thoroughly and return ONLY valid JSON matching this schema:
       const geminiRes = await callGeminiApi({ prompt, responseJson: true });
       auditResult = JSON.parse(geminiRes.text);
     } catch {
-      auditResult = {
-        reliabilityScore: 97.4,
-        riskRating: "Low Risk",
-        auditChecks: [
-          {
-            check: "Industrial Standard Veracity",
-            status: "PASS",
-            detail: "Standards cited conform to OEM equipment engineering guidelines.",
-          },
-          {
-            check: "Physical Tolerances & Units Check",
-            status: "PASS",
-            detail: "All engineering units (bar, °C, RPM, mm) are dimensionally accurate.",
-          },
-          {
-            check: "B2B Fluff Sanitizer",
-            status: "PASS",
-            detail: "Zero vague marketing superlatives found. Pure deterministic facts.",
-          },
-          {
-            check: "Regulatory & Failure Mode Alignment",
-            status: "PASS",
-            detail: "Root causes match verified reliability physics.",
-          },
-        ],
-        hallucinationRisk: "1.1% (Low)",
-        recommendedAmendments: ["No critical blockers. Certified for immediate OEM publishing."],
-      };
+      return NextResponse.json({ success: false, error: "The AI audit is unavailable right now. Nothing was checked." }, { status: 503 });
     }
 
     return NextResponse.json({

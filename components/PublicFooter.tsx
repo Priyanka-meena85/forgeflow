@@ -42,23 +42,8 @@ export function PublicFooter() {
             </Link>
 
             <p className="text-xs text-slate-500 leading-relaxed max-w-sm">
-              The premier industrial answer engine optimization (AEO) and programmatic technical content engine. Certified zero-hallucination tolerances for manufacturing OEMs, distributors, and engineering service providers.
+              The premier industrial answer engine optimization (AEO) and programmatic technical content engine. Engineer-reviewed technical content for manufacturing OEMs, distributors, and engineering service providers.
             </p>
-
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                SOC2 Type II Certified
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                ISO 27001 Ready
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
-                99.9% SLA Guarantee
-              </span>
-            </div>
 
             {/* Newsletter Subscription */}
             <div className="pt-2">
@@ -87,7 +72,7 @@ export function PublicFooter() {
                   />
                   <button
                     type="submit"
-                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shrink-0 cursor-pointer"
+                    className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition shrink-0 cursor-pointer"
                   >
                     Subscribe
                   </button>
@@ -103,38 +88,18 @@ export function PublicFooter() {
             </div>
             <ul className="space-y-2 text-xs">
               <li>
-                <Link href="/features#serp-simulator" className="hover:text-sky-600 transition">
-                  AI SERP Simulator (Google &amp; Perplexity)
-                </Link>
-              </li>
-              <li>
-                <Link href="/features#deterministic-qa" className="hover:text-sky-600 transition">
+                <Link href="/features" className="hover:text-sky-600 transition">
                   Deterministic QA Studio
                 </Link>
               </li>
               <li>
-                <Link href="/features#schema-hub" className="hover:text-sky-600 transition">
+                <Link href="/features" className="hover:text-sky-600 transition">
                   AEO Schema Graph Hub
                 </Link>
               </li>
               <li>
-                <Link href="/features#cad-inspector" className="hover:text-sky-600 transition">
-                  3D CAD Tolerance Inspector
-                </Link>
-              </li>
-              <li>
-                <Link href="/features#standards-crosswalk" className="hover:text-sky-600 transition">
-                  DIN / JIS / ASTM Crosswalk
-                </Link>
-              </li>
-              <li>
-                <Link href="/features#headless-cms" className="hover:text-sky-600 transition">
+                <Link href="/features" className="hover:text-sky-600 transition">
                   1-Click Headless CMS Publisher
-                </Link>
-              </li>
-              <li>
-                <Link href="/features#dealer-syndication" className="hover:text-sky-600 transition">
-                  Distributor Co-Marketing
                 </Link>
               </li>
               <li>
@@ -198,13 +163,8 @@ export function PublicFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/pricing#roi-calculator" className="hover:text-sky-600 transition">
-                  Industrial ROI Calculator
-                </Link>
-              </li>
-              <li>
                 <Link href="/pricing#enterprise" className="hover:text-sky-600 transition">
-                  Enterprise SAML &amp; SCIM
+                  Enterprise plan
                 </Link>
               </li>
             </ul>

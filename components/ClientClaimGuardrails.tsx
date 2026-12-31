@@ -18,7 +18,7 @@ export function ClientClaimGuardrails() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-zinc-800 gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 text-xs font-mono bg-red-950 text-red-400 border border-red-800 rounded">
+            <span className="px-2 py-0.5 text-xs font-mono bg-red-50 text-red-700 border border-red-200 rounded">
               COMPLIANCE &amp; LEGAL GUARDRAILS
             </span>
             <span className="text-xs text-zinc-400 font-mono">Negative Claims • Competitor Blocklist • Liability Shield</span>
@@ -40,7 +40,7 @@ export function ClientClaimGuardrails() {
           rows={3}
           value={sampleText}
           onChange={(e) => setSampleText(e.target.value)}
-          className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded text-xs text-zinc-100 font-mono focus:outline-none focus:border-red-500"
+          className="w-full px-3 py-2 bg-white border border-slate-200 rounded text-xs text-slate-900 font-mono focus:outline-none focus:border-red-500"
         />
         <div className="flex justify-end">
           <button
@@ -56,8 +56,8 @@ export function ClientClaimGuardrails() {
       <div
         className={`p-4 rounded-lg border text-xs flex items-center justify-between ${
           result.isPublishable
-            ? "bg-emerald-950/40 border-emerald-800 text-emerald-300"
-            : "bg-red-950/40 border-red-800 text-red-300"
+            ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+            : "bg-red-50 border-red-200 text-red-700"
         }`}
       >
         <div>
@@ -68,7 +68,7 @@ export function ClientClaimGuardrails() {
             ? "No critical engineering or trademark violations detected."
             : `${result.violations.length} liability rule violation(s) must be remediated before deployment.`}
         </div>
-        <span className="font-mono text-xs uppercase px-2 py-1 rounded bg-black/40">
+        <span className="font-mono text-xs uppercase px-2 py-1 rounded bg-white">
           {DEFAULT_GUARDRAIL_RULES.length} Active Guardrails
         </span>
       </div>
@@ -76,16 +76,16 @@ export function ClientClaimGuardrails() {
       {/* Violations List */}
       <div className="space-y-3">
         {result.violations.map((v, i) => (
-          <div key={i} className="p-4 bg-zinc-900/80 border border-zinc-800 rounded-lg space-y-2">
+          <div key={i} className="p-4 bg-white border border-slate-200 rounded-lg space-y-2">
             <div className="flex items-center justify-between">
-              <span className="px-2 py-0.5 text-[10px] font-mono font-bold bg-red-950 text-red-400 border border-red-800 rounded">
+              <span className="px-2 py-0.5 text-[10px] font-mono font-bold bg-red-50 text-red-700 border border-red-200 rounded">
                 {v.category}
               </span>
-              <span className="text-xs font-mono text-red-400 font-bold">
+              <span className="text-xs font-mono text-red-700 font-bold">
                 TRIGGERED: &quot;{v.matchedText}&quot;
               </span>
             </div>
-            <p className="text-xs text-zinc-300">{v.explanation}</p>
+            <p className="text-xs text-slate-600">{v.explanation}</p>
           </div>
         ))}
       </div>

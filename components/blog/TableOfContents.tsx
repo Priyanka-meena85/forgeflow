@@ -48,7 +48,7 @@ export function TableOfContents({ items }: { items: TocItem[] }) {
               aria-current={isActive ? "location" : undefined}
               className={`flex gap-2 rounded-md border-l-2 px-3 py-1.5 transition-colors ${
                 isActive
-                  ? "border-cyan-400 bg-cyan-950/40 text-cyan-300"
+                  ? "border-cyan-400 bg-slate-100 text-cyan-700"
                   : "border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-600"
               }`}
             >

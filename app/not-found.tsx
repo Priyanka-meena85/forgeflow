@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 font-humanist">
+    <div className="min-h-screen flex flex-col bg-slate-50 font-humanist">
       <PublicNavbar />
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-24">
         <div className="max-w-2xl w-full text-center">
@@ -25,10 +25,10 @@ export default function NotFound() {
           {/* Accent bar */}
           <div className="w-16 h-1 bg-cyan-400 mx-auto mb-8 rounded-full" />
 
-          <h1 className="text-3xl sm:text-4xl font-bold text-white mb-4">
+          <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-4">
             Page Not Found
           </h1>
-          <p className="text-slate-400 text-lg mb-10 max-w-lg mx-auto">
+          <p className="text-slate-500 text-lg mb-10 max-w-lg mx-auto">
             The page you are looking for may have been moved, renamed, or no
             longer exists. Use the links below to find your way back.
           </p>
@@ -44,21 +44,21 @@ export default function NotFound() {
             </Link>
             <Link
               href="/features"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-slate-800 text-slate-200 font-semibold text-sm hover:bg-slate-700 transition-colors border border-slate-700"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-slate-100 text-slate-800 font-semibold text-sm hover:bg-slate-200 transition-colors border border-slate-200"
             >
               <span className="css-icon-layers" aria-hidden="true" />
               Platform Features
             </Link>
             <Link
               href="/industries"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-slate-800 text-slate-200 font-semibold text-sm hover:bg-slate-700 transition-colors border border-slate-700"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-slate-100 text-slate-800 font-semibold text-sm hover:bg-slate-200 transition-colors border border-slate-200"
             >
               <span className="css-icon-factory" aria-hidden="true" />
               Industries
             </Link>
             <Link
               href="/pricing"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-slate-800 text-slate-200 font-semibold text-sm hover:bg-slate-700 transition-colors border border-slate-700"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-slate-100 text-slate-800 font-semibold text-sm hover:bg-slate-200 transition-colors border border-slate-200"
             >
               <span className="css-icon-tag" aria-hidden="true" />
               Pricing
@@ -70,14 +70,14 @@ export default function NotFound() {
             Need help?{" "}
             <Link
               href="/demo"
-              className="text-cyan-400 hover:text-cyan-300 underline underline-offset-2 transition-colors"
+              className="text-cyan-700 hover:text-cyan-700 underline underline-offset-2 transition-colors"
             >
               Book a live demo
             </Link>{" "}
             or{" "}
             <a
               href="mailto:support@forgeflow.ai"
-              className="text-cyan-400 hover:text-cyan-300 underline underline-offset-2 transition-colors"
+              className="text-cyan-700 hover:text-cyan-700 underline underline-offset-2 transition-colors"
             >
               contact support
             </a>

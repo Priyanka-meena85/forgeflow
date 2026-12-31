@@ -483,7 +483,7 @@ export function CadExplodedViewStudio() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left 7 Cols: Interactive 3D Canvas Viewport */}
         <div className="lg:col-span-7 flex flex-col space-y-3">
-          <div className="relative rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 shadow-md">
+          <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 shadow-md">
             <canvas
               ref={canvasRef}
               width={750}
@@ -497,13 +497,13 @@ export function CadExplodedViewStudio() {
 
             {/* Viewport Overlay Controls */}
             <div className="absolute top-3 left-3 flex items-center gap-2 pointer-events-none">
-              <span className="px-2.5 py-1 rounded-md text-[10px] font-mono font-bold bg-slate-900/80 text-sky-400 border border-slate-700/80 backdrop-blur-xs">
+              <span className="px-2.5 py-1 rounded-md text-[10px] font-mono font-bold bg-white text-sky-700 border border-slate-200 backdrop-blur-xs">
                 Drag to Orbit 360°
               </span>
             </div>
 
             <div className="absolute bottom-3 right-3 flex items-center gap-2 pointer-events-none">
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-900/80 text-slate-400 border border-slate-800 backdrop-blur-xs">
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-white text-slate-500 border border-slate-200 backdrop-blur-xs">
                 Rendering 5 Subassemblies
               </span>
             </div>
@@ -636,7 +636,7 @@ export function CadExplodedViewStudio() {
                 setTimeout(() => setCopiedParams(false), 2200);
               }}
               className={`w-full py-2.5 rounded-xl text-white font-bold text-xs transition cursor-pointer text-center flex items-center justify-center gap-2 ${
-                copiedParams ? "bg-emerald-600 hover:bg-emerald-700 shadow-xs" : "bg-slate-900 hover:bg-slate-800"
+                copiedParams ? "bg-emerald-600 hover:bg-emerald-700 shadow-xs" : "bg-slate-100 hover:bg-slate-200"
               }`}
             >
               {copiedParams ? (

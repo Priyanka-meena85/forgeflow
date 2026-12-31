@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { RfqLead } from "@/app/api/leads/route";
+import { useAuth } from "@/components/AuthProvider";
 
 interface RfqLeadManagerProps {
   onActionMessage: (msg: string) => void;
@@ -12,6 +13,8 @@ export function RfqLeadManager({ onActionMessage }: RfqLeadManagerProps) {
   const [totalPipeline, setTotalPipeline] = useState(0);
   const [loading, setLoading] = useState(false);
   const [showEmbedModal, setShowEmbedModal] = useState(false);
+  const { user } = useAuth();
+  const orgId = user?.organization?.id ?? "";
 
   const fetchLeads = useCallback(async () => {
     setLoading(true);
@@ -53,10 +56,13 @@ export function RfqLeadManager({ onActionMessage }: RfqLeadManagerProps) {
   }, []);
 
   const copyEmbedCode = () => {
-    const code = `<div class="forgeflow-rfq-widget" data-org="seed-org-industrial" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin:28px 0;">
+    const code = `<div class="forgeflow-rfq-widget" data-org="${orgId}" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin:28px 0;">
   <h4 style="margin:0 0 8px;font-size:16px;color:#0f172a;">Request Factory Certified Diagnostic Tolerances</h4>
   <p style="font-size:12px;color:#475569;margin:0 0 16px;">Direct engineering support from certified applications engineers. We benchmark operating limits against official OEM manuals.</p>
-  <form action="https://forgeflow.industrial/api/leads" method="POST" style="display:flex;gap:8px;flex-wrap:wrap;">
+  <form action="${window.location.origin}/api/leads" method="POST" style="display:flex;gap:8px;flex-wrap:wrap;">
+    <input type="hidden" name="organizationId" value="${orgId}" />
+    <input type="text" name="contactName" placeholder="Your name" required style="padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;flex:1;min-width:140px;" />
+    <input type="text" name="companyName" placeholder="Company" required style="padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;flex:1;min-width:140px;" />
     <input type="email" name="contactEmail" placeholder="engineer@plant.com" required style="padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;flex:1;min-width:200px;" />
     <button type="submit" style="background:#0284c7;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:bold;font-size:12px;cursor:pointer;">Get Certified SOP →</button>
   </form>
@@ -174,7 +180,7 @@ export function RfqLeadManager({ onActionMessage }: RfqLeadManagerProps) {
             <p className="text-slate-600 leading-relaxed">
               Paste this responsive HTML snippet into your WordPress, Webflow, or HubSpot template. It displays an authoritative engineering lead capture box right below diagnostic tolerance tables.
             </p>
-            <div className="p-3 rounded-xl bg-slate-900 text-slate-200 font-mono text-[10px] overflow-x-auto max-h-48 border border-slate-800">
+            <div className="p-3 rounded-xl bg-white text-slate-800 font-mono text-[10px] overflow-x-auto max-h-48 border border-slate-200">
               <code>{`<div class="forgeflow-rfq-widget" data-org="seed-org-industrial">
   <h4>Request Factory Certified Diagnostic Tolerances</h4>
   <p>Direct engineering support from certified applications engineers...</p>

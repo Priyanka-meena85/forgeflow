@@ -110,18 +110,15 @@ export async function POST(request: Request) {
         }
       }
 
-      let publishedUrl: string | undefined = undefined;
+      let publishedUrl: string | null = null;
       if (nextStatus === DraftStatus.PUBLISHED) {
+        const { publishDraftToCms, PublishError } = await import("@/lib/cmsPublishing");
         try {
-          const { publishDraftToCms } = await import("@/lib/cmsPublishing");
-          const pub = await publishDraftToCms({
-            draftId: draft.id,
-            userId: user.id,
-            userRole: user.role,
-          });
+          const pub = await publishDraftToCms({ draftId: draft.id, userId: user.id, userRole: user.role });
           publishedUrl = pub.publishedUrl;
-        } catch (cmsErr) {
-          console.warn("Direct CMS syndication warning:", cmsErr);
+        } catch (error) {
+          if (error instanceof PublishError) return errorResponse(error.message, 409);
+          throw error;
         }
       }
 

@@ -3,7 +3,7 @@ import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
   title: "Terms of Service | ForgeFlow Industrial AEO & SEO SaaS",
-  description: "Enterprise terms of service, acceptable use policy and SLA commitments for the ForgeFlow Industrial AEO platform.",
+  description: "Enterprise terms of service, acceptable use policy and billing terms for the ForgeFlow Industrial AEO platform.",
   path: "/terms",
 });
 

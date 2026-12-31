@@ -48,7 +48,7 @@ export async function POST(request: Request) {
         const customerId = session.customer ? String(session.customer) : null;
         const subscriptionId = session.subscription ? String(session.subscription) : null;
         const customerEmail = session.customer_email || session.metadata?.email;
-        const planName = (session.metadata?.planName || "growth").toLowerCase();
+        const planName = (session.metadata?.planName || session.metadata?.plan || "pilot").toLowerCase();
         const planConfig = getPlanConfig(planName);
 
         console.info(`[Stripe Webhook] Processing activation for: ${customerEmail || customerId} -> ${planConfig.name}`);

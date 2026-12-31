@@ -3,6 +3,7 @@ import { getSessionUser, isOrgAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { errorResponse } from "@/lib/http";
 import { logAuditEvent } from "@/lib/audit";
+import { resolveReviewerUser } from "@/lib/reviewerLink";
 
 const LIMITS = { name: 120, jobTitle: 150, credentials: 300, url: 500, bio: 4000 } as const;
 
@@ -59,6 +60,7 @@ export async function POST(request: Request) {
       linkedInUrl,
       photoUrl,
       bio,
+      userEmail,
     } = body as Record<string, unknown>;
 
     if (typeof name !== "string" || !name.trim()) {
@@ -90,8 +92,12 @@ export async function POST(request: Request) {
       return errorResponse("linkedInUrl and photoUrl must be valid http(s) URLs.", 400);
     }
 
+    const link = await resolveReviewerUser(userEmail, user.organizationId);
+    if ("error" in link) return errorResponse(link.error, 400);
+
     const reviewer = await db.expertReviewer.create({
       data: {
+        userId: link.userId,
         organizationId: user.organizationId,
         name: name.trim(),
         jobTitle: jobTitle.trim(),

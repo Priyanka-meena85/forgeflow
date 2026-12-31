@@ -65,7 +65,7 @@ export function UnitStandardConverter() {
             onClick={() => void fetchConversions("hvac")}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
               selectedVertical === "hvac"
-                ? "bg-slate-900 text-white shadow-xs"
+                ? "bg-sky-600 text-white shadow-xs"
                 : "bg-slate-100 text-slate-700 hover:bg-slate-200"
             }`}
           >
@@ -76,7 +76,7 @@ export function UnitStandardConverter() {
             onClick={() => void fetchConversions("sanitary_pumps")}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
               selectedVertical === "sanitary_pumps"
-                ? "bg-slate-900 text-white shadow-xs"
+                ? "bg-sky-600 text-white shadow-xs"
                 : "bg-slate-100 text-slate-700 hover:bg-slate-200"
             }`}
           >
@@ -87,7 +87,7 @@ export function UnitStandardConverter() {
             onClick={() => void fetchConversions("hydraulics")}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
               selectedVertical === "hydraulics"
-                ? "bg-slate-900 text-white shadow-xs"
+                ? "bg-sky-600 text-white shadow-xs"
                 : "bg-slate-100 text-slate-700 hover:bg-slate-200"
             }`}
           >

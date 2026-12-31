@@ -41,7 +41,10 @@ function AcceptInviteContent() {
       });
       const data = await res.json().catch(() => ({}));
 
-      if (res.ok) {
+      if (res.ok && data.requiresSignIn) {
+        // Two-factor accounts are not signed in by the invite; the sign-in page explains why.
+        router.push("/auth/login?invited=1");
+      } else if (res.ok) {
         // Redirect directly into Mission Control
         router.push("/");
       } else {

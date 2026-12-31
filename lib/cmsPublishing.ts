@@ -2,14 +2,18 @@ import { db } from "@/lib/db";
 import { recordAuditLog } from "@/lib/audit";
 import { createHmac } from "node:crypto";
 import { decryptSecret } from "@/lib/crypto";
+import { safeFetch } from "@/lib/ssrf";
+
+/** A publish that did not reach the customer's site. The message is safe to show to the user. */
+export class PublishError extends Error {}
 
 export interface PublishResult {
   success: boolean;
   provider: "WEBFLOW" | "WORDPRESS" | "SHOPIFY" | "CONTENTFUL" | "HUBSPOT" | "WEBHOOK";
   integrationId: string;
   integrationName: string;
-  publishedUrl: string;
-  canonicalUrl: string;
+  publishedUrl: string | null;
+  canonicalUrl: string | null;
   remoteId?: string;
   schemaInjected: boolean;
   latencyMs: number;
@@ -34,26 +38,30 @@ export async function testCmsConnection(args: {
 }): Promise<CmsConnectionTestResult> {
   const start = Date.now();
   const provider = args.provider.toUpperCase();
+  const done = (success: boolean, statusCode: number, message: string) => ({
+    success, provider, statusCode, message, latencyMs: Date.now() - start,
+  });
 
   try {
-    // Probe mock / live endpoint with a quick HEAD or GET
-    const latencyMs = Math.max(12, Date.now() - start);
-    return {
-      success: true,
-      provider,
-      latencyMs,
-      statusCode: 200,
-      message: `Connection to ${provider} API verified (Latency: ${latencyMs}ms). Ready for 1-click publishing.`,
-    };
-  } catch (err) {
-    return {
-      success: false,
-      provider,
-      latencyMs: Date.now() - start,
-      statusCode: 500,
-      message: err instanceof Error ? err.message : "Connection failed.",
-    };
+    const response = await safeFetch(args.endpointUrl, {
+      headers: authHeaders(provider, args.apiKey ?? ""),
+      signal: AbortSignal.timeout(5000),
+    });
+    // Webhook receivers commonly accept POST only, so 405 still proves the address is live.
+    if (response.ok) return done(true, response.status, `${provider} endpoint answered (HTTP ${response.status}).`);
+    if (response.status === 405) return done(true, 405, "Endpoint is reachable. It does not allow a test read, so credentials are checked when you publish.");
+    return done(false, response.status, `${provider} endpoint refused the request (HTTP ${response.status}).`);
+  } catch {
+    return done(false, 0, "Could not reach that address.");
   }
+}
+
+function authHeaders(provider: string, key: string): Record<string, string> {
+  if (!key) return {};
+  if (provider === "WORDPRESS") {
+    return { Authorization: key.includes(":") ? `Basic ${Buffer.from(key).toString("base64")}` : `Bearer ${key}` };
+  }
+  return provider === "WEBFLOW" ? { Authorization: `Bearer ${key}` } : { "X-API-KEY": key };
 }
 
 /**
@@ -81,26 +89,10 @@ export async function publishDraftToCms(args: {
     where: { organizationId: draft.organizationId },
   });
 
-  let targetCms = integrations.find((i) => i.id === args.integrationId);
+  const usable = integrations.filter((i) => i.status === "ACTIVE" || i.status === "CONNECTED");
+  const targetCms = args.integrationId ? usable.find((i) => i.id === args.integrationId) : usable[0];
   if (!targetCms) {
-    targetCms = integrations.find((i) => i.status === "ACTIVE" || i.status === "CONNECTED");
-  }
-
-  // Default fallback integration if none configured yet
-  if (!targetCms) {
-    targetCms = {
-      id: "cms_wordpress_vip_default",
-      organizationId: draft.organizationId,
-      provider: "WORDPRESS",
-      name: "WordPress VIP Engineering Hub",
-      endpointUrl: "https://specs.industrial-oem.com/wp-json/wp/v2/posts",
-      apiKey: "wp_app_password_vault",
-      targetCollectionId: null,
-      status: "ACTIVE",
-      autoPublishApproved: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
+    throw new PublishError("No CMS is connected. Add one in Publishing Pipeline, or download the HTML and post it yourself.");
   }
 
   const slug = draft.title
@@ -108,11 +100,6 @@ export async function publishDraftToCms(args: {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
 
-  const canonicalDomain = args.targetDomain || "https://specs.accudrive.io";
-  const canonicalUrl = `${canonicalDomain}/articles/${slug}`;
-
-  let publishedUrl = "";
-  let remoteId = `ext_${Date.now()}`;
   const provider = targetCms.provider.toUpperCase() as PublishResult["provider"];
 
   // Parse Sections & Faqs
@@ -125,84 +112,45 @@ export async function publishDraftToCms(args: {
     // Keep defaults
   }
 
-  // Automated Canonical Tag & Schema Injection Block
-  const canonicalTag = `<link rel="canonical" href="${canonicalUrl}" />`;
-  const schemaScript = `<script type="application/ld+json">\n${draft.schemaJson || "{}"}\n</script>`;
-
-  // Construct HTML Body with Embedded Canonical & Schema
-  const fullHtmlPayload = `<!-- FORGEFLOW 1-CLICK CMS PUBLISHED ARTIFACT -->
-${canonicalTag}
-${schemaScript}
-<article class="industrial-engineering-article" data-standard="${draft.complianceStandard || "ASME/DIN"}">
-  <h1>${draft.title}</h1>
-  <div class="lead-aeo-capsule p-4 bg-emerald-50 border-l-4 border-emerald-500 text-slate-800">
-    <strong>Engineering Answer Capsule:</strong>
-    <p>${draft.summary || ""}</p>
-  </div>
-  ${sections.map((s, idx) => `<section><h2>${idx + 1}. ${s.heading}</h2><p>${s.body}</p></section>`).join("\n")}
-  <section class="authoritative-faqs">
-    <h2>Standardized Engineering FAQs</h2>
-    <dl>
-      ${faqs.map((f) => `<dt><strong>${f.q}</strong></dt><dd>${f.a}</dd>`).join("\n")}
-    </dl>
-  </section>
+  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const schema = (draft.schemaJson || "{}").replace(/</g, "\\u003c");
+  const fullHtmlPayload = `<script type="application/ld+json">${schema}</script>
+<article>
+  <h1>${esc(draft.title)}</h1>
+  <p>${esc(draft.summary || "")}</p>
+  ${sections.map((s) => `<section><h2>${esc(s.heading)}</h2><p>${esc(s.body)}</p></section>`).join("\n")}
+  <section><h2>FAQs</h2><dl>${faqs.map((f) => `<dt>${esc(f.q)}</dt><dd>${esc(f.a)}</dd>`).join("")}</dl></section>
 </article>`;
 
-  // Dispatch logic per platform
-  switch (provider) {
-    case "WORDPRESS": {
-      // In production: POST to /wp-json/wp/v2/posts with basic auth (Application Password)
-      // Headers: { Authorization: `Basic ${Buffer.from(user + ':' + apiKey).toString('base64')}` }
-      publishedUrl = `${canonicalDomain}/journal/${new Date().getFullYear()}/${slug}`;
-      remoteId = `wp_post_${Math.floor(10000 + Math.random() * 90000)}`;
-      break;
-    }
-    case "WEBFLOW": {
-      // In production: POST to https://api.webflow.com/v2/collections/{id}/items/live
-      // Headers: { Authorization: `Bearer ${apiKey}` }
-      publishedUrl = `${canonicalDomain}/plant-articles/${slug}`;
-      remoteId = `wfl_item_${Math.floor(100000 + Math.random() * 900000)}`;
-      break;
-    }
-    case "SHOPIFY": {
-      // In production: POST to Shopify Admin GraphQL or Storefront Hydrogen Article API
-      publishedUrl = `${canonicalDomain}/blogs/engineering-specs/${slug}`;
-      remoteId = `gid://shopify/Article/${Math.floor(10000000 + Math.random() * 90000000)}`;
-      break;
-    }
-    case "CONTENTFUL": {
-      // In production: PUT to https://api.contentful.com/spaces/{space}/environments/{env}/entries/{id}
-      publishedUrl = `${canonicalDomain}/knowledge-base/${slug}`;
-      remoteId = `cfl_entry_${Math.floor(100000 + Math.random() * 900000)}`;
-      break;
-    }
-    case "HUBSPOT": {
-      // In production: POST to https://api.hubapi.com/cms/v3/blogs/posts
-      publishedUrl = `${canonicalDomain}/engineering-briefs/${slug}`;
-      remoteId = `hs_post_${Math.floor(100000 + Math.random() * 900000)}`;
-      break;
-    }
-    default: {
-      // Secure HMAC Webhook Dispatch
-      const payload = JSON.stringify({
-        draftId: draft.id,
-        title: draft.title,
-        slug,
-        keyword: draft.keyword,
-        canonicalUrl,
-        schemaJson: draft.schemaJson,
-        htmlPayload: fullHtmlPayload,
-        timestamp: new Date().toISOString(),
-      });
-      const rawApiKey = decryptSecret(targetCms.apiKey || "");
-      const signature = createHmac("sha256", rawApiKey || "forgeflow-secret")
-        .update(payload)
-        .digest("hex");
-      publishedUrl = `${canonicalDomain}/protocols/${slug}`;
-      remoteId = `wh_${signature.slice(0, 12)}`;
-      break;
-    }
+  const key = targetCms.apiKey ? decryptSecret(targetCms.apiKey) : "";
+  const body =
+    provider === "WORDPRESS"
+      ? { title: draft.title, slug, content: fullHtmlPayload, excerpt: draft.summary || "", status: "publish" }
+      : provider === "WEBFLOW"
+        ? { fieldData: { name: draft.title, slug, "post-body": fullHtmlPayload, "post-summary": draft.summary || "" } }
+        : { event: "page.published", draftId: draft.id, title: draft.title, slug, keyword: draft.keyword, schemaJson: draft.schemaJson, htmlPayload: fullHtmlPayload, timestamp: new Date().toISOString() };
+  const payload = JSON.stringify(body);
+  const headers: Record<string, string> = { "Content-Type": "application/json", ...authHeaders(provider, key) };
+  if (provider !== "WORDPRESS" && provider !== "WEBFLOW" && key) {
+    headers["X-ForgeFlow-Signature"] = createHmac("sha256", key).update(payload).digest("hex");
   }
+
+  let response: Response;
+  try {
+    response = await safeFetch(targetCms.endpointUrl, { method: "POST", headers, body: payload, signal: AbortSignal.timeout(10000) });
+  } catch {
+    throw new PublishError(`Could not reach ${targetCms.name}. Nothing was published.`);
+  }
+  if (!response.ok) {
+    throw new PublishError(`${targetCms.name} rejected the page (HTTP ${response.status}). Nothing was published.`);
+  }
+
+  // Only report a live address when the CMS tells us one.
+  const reply = (await response.json().catch(() => null)) as { link?: unknown; url?: unknown; id?: unknown } | null;
+  const link = reply?.link ?? reply?.url;
+  const publishedUrl = typeof link === "string" && /^https?:\/\//i.test(link) ? link : null;
+  const canonicalUrl = publishedUrl;
+  const remoteId = reply?.id === undefined ? undefined : String(reply.id);
 
   // Update Draft record status in Database
   await db.draft.update({
@@ -234,7 +182,7 @@ ${schemaScript}
       latencyMs,
     },
     details: {
-      summary: `Published approved technical article '${draft.title}' directly to ${targetCms.provider} (${targetCms.name}) with canonical rel tag and JSON-LD schema.`,
+      summary: `Published approved technical article '${draft.title}' to ${targetCms.provider} (${targetCms.name}) with JSON-LD schema.`,
     },
   });
 
@@ -248,6 +196,6 @@ ${schemaScript}
     remoteId,
     schemaInjected: true,
     latencyMs,
-    message: `Article successfully syndicated to ${targetCms.name}. Live URL is active with rel="canonical" and JSON-LD schema.`,
+    message: publishedUrl ? `Published to ${targetCms.name}: ${publishedUrl}` : `${targetCms.name} accepted the page. It did not return a live address.`,
   };
 }

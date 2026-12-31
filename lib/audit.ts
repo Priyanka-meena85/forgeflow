@@ -75,6 +75,7 @@ export async function getOrganizationAuditLogs(organizationId: string, limit = 5
   try {
     return await db.auditLog.findMany({
       where: { organizationId },
+      orderBy: { createdAt: "desc" },
       take: limit,
     });
   } catch (error) {

@@ -162,7 +162,7 @@ export function CompetitorUrlGapAnalysis() {
                 <button
                   key={p}
                   onClick={() => setFilterPriority(p)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors ${filterPriority === p ? "bg-slate-800 text-white border-slate-800" : "bg-white text-slate-600 border-slate-200"}`}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors ${filterPriority === p ? "bg-sky-600 text-white border-slate-200" : "bg-white text-slate-600 border-slate-200"}`}
                 >
                   {p}
                 </button>

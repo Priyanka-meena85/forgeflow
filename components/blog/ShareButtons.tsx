@@ -9,7 +9,7 @@ interface ShareButtonsProps {
 }
 
 const linkClass =
-  "inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-xs font-mono font-bold text-slate-300 hover:text-cyan-300 hover:border-cyan-700 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500";
+  "inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-mono font-bold text-slate-600 hover:text-cyan-700 hover:border-cyan-200 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500";
 
 export function ShareButtons({ url, title }: ShareButtonsProps) {
   const [copied, setCopied] = useState(false);

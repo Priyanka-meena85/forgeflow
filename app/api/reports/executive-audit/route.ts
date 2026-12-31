@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
         generatedAt: new Date().toISOString(),
         organizationName: orgName,
         auditPeriod,
-        complianceStandard: "ISO 27001 / ITAR Zero-Retention Certified",
+        complianceStandard: "SAMPLE DATA: no certification is held or verified",
       },
       executiveSummary: {
         overallAeoScore: 89,

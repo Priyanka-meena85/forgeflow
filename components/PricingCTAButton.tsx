@@ -61,7 +61,7 @@ export function PricingCTAButton({
       className={`block w-full py-3 rounded-xl text-center text-xs font-bold uppercase tracking-wider transition-all shadow-xs cursor-pointer ${
         highlight
           ? "bg-sky-600 hover:bg-sky-500 text-white shadow-sky-600/20"
-          : "bg-slate-900 hover:bg-slate-800 text-white"
+          : "bg-sky-600 hover:bg-sky-700 text-white"
       } disabled:opacity-60`}
     >
       {loading ? "Preparing Pilot..." : label}

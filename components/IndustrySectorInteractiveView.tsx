@@ -40,7 +40,7 @@ export function IndustrySectorInteractiveView({ sector }: IndustrySectorInteract
             onClick={() => setActiveTab(tab.id as typeof activeTab)}
             className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
               activeTab === tab.id
-                ? "bg-slate-900 text-white shadow-xs"
+                ? "bg-sky-600 text-white shadow-xs"
                 : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
             }`}
           >
@@ -61,22 +61,22 @@ export function IndustrySectorInteractiveView({ sector }: IndustrySectorInteract
       {/* TAB 1: AEO ANSWER CAPSULE & LIVE SERP PREVIEW */}
       {activeTab === "capsule" && (
         <div className="space-y-6 animate-fade-in">
-          <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+          <div className="bg-white text-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span className="font-mono text-xs font-bold text-slate-300 uppercase tracking-wider">
+                <span className="font-mono text-xs font-bold text-slate-600 uppercase tracking-wider">
                   Certified 45-Word Answer Engine Capsule
                 </span>
               </div>
 
               {/* Engine Switcher */}
-              <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-xl text-[10px] font-mono font-bold">
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-[10px] font-mono font-bold">
                 <button
                   type="button"
                   onClick={() => setActiveEngine("google")}
                   className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                    activeEngine === "google" ? "bg-sky-600 text-white" : "text-slate-400 hover:text-white"
+                    activeEngine === "google" ? "bg-sky-600 text-white" : "text-slate-500 hover:text-slate-900"
                   }`}
                 >
                   Google AI Overview
@@ -85,7 +85,7 @@ export function IndustrySectorInteractiveView({ sector }: IndustrySectorInteract
                   type="button"
                   onClick={() => setActiveEngine("perplexity")}
                   className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                    activeEngine === "perplexity" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"
+                    activeEngine === "perplexity" ? "bg-emerald-600 text-white" : "text-slate-500 hover:text-slate-900"
                   }`}
                 >
                   Perplexity Pro
@@ -94,7 +94,7 @@ export function IndustrySectorInteractiveView({ sector }: IndustrySectorInteract
                   type="button"
                   onClick={() => setActiveEngine("chatgpt")}
                   className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                    activeEngine === "chatgpt" ? "bg-slate-700 text-white" : "text-slate-400 hover:text-white"
+                    activeEngine === "chatgpt" ? "bg-sky-600 text-white" : "text-slate-500 hover:text-slate-900"
                   }`}
                 >
                   ChatGPT Search
@@ -103,43 +103,43 @@ export function IndustrySectorInteractiveView({ sector }: IndustrySectorInteract
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs font-mono text-slate-400">
+              <div className="text-xs font-mono text-slate-500">
                 Targeted Query: &quot;{sector.sampleHeadline}&quot;
               </div>
 
               {activeEngine === "google" && (
-                <div className="p-4 sm:p-5 rounded-2xl bg-slate-950 border border-slate-800 text-sm leading-relaxed text-slate-100 font-serif space-y-3">
-                  <div className="text-[11px] font-mono text-sky-400 font-bold">
+                <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 text-sm leading-relaxed text-slate-900 font-serif space-y-3">
+                  <div className="text-[11px] font-mono text-sky-700 font-bold">
                     Google AI Summary Box Anchor #1:
                   </div>
                   <p>&quot;{sector.capsuleText}&quot;</p>
-                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-2 border-t border-slate-800">
-                    <span className="text-sky-400">Source: specs.accudrive.io [1]</span>
-                    <span className="text-emerald-400">Verified OEM Entity</span>
+                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 pt-2 border-t border-slate-200">
+                    <span className="text-sky-700">Source: specs.accudrive.io [1]</span>
+                    <span className="text-emerald-700">Verified OEM Entity</span>
                   </div>
                 </div>
               )}
 
               {activeEngine === "perplexity" && (
-                <div className="p-4 sm:p-5 rounded-2xl bg-slate-950 border border-slate-800 text-sm leading-relaxed text-slate-100 font-sans space-y-3">
-                  <div className="text-[11px] font-mono text-emerald-400 font-bold">
+                <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 text-sm leading-relaxed text-slate-900 font-sans space-y-3">
+                  <div className="text-[11px] font-mono text-emerald-700 font-bold">
                     Perplexity Pro Sonar Deep Research:
                   </div>
                   <p>&quot;{sector.capsuleText}&quot;</p>
-                  <div className="text-[11px] font-mono text-slate-400 overflow-x-auto">
+                  <div className="text-[11px] font-mono text-slate-500 overflow-x-auto">
                     <table className="w-full text-left">
-                      <thead className="border-b border-slate-800 text-[10px] text-slate-500">
+                      <thead className="border-b border-slate-200 text-[10px] text-slate-500">
                         <tr>
                           <th className="py-1">Specification</th>
-                          <th className="py-1 text-sky-400">Your OEM Spec</th>
+                          <th className="py-1 text-sky-700">Your OEM Spec</th>
                           <th className="py-1 text-slate-500">Industry Baseline</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800 text-[11px]">
+                      <tbody className="divide-y divide-slate-200 text-[11px]">
                         <tr>
                           <td className="py-1.5">{sector.equipment}</td>
-                          <td className="py-1.5 text-sky-300 font-bold">{sector.standardsBadge}</td>
-                          <td className="py-1.5 text-slate-400">Standard Commercial</td>
+                          <td className="py-1.5 text-sky-700 font-bold">{sector.standardsBadge}</td>
+                          <td className="py-1.5 text-slate-500">Standard Commercial</td>
                         </tr>
                       </tbody>
                     </table>
@@ -148,27 +148,27 @@ export function IndustrySectorInteractiveView({ sector }: IndustrySectorInteract
               )}
 
               {activeEngine === "chatgpt" && (
-                <div className="p-4 sm:p-5 rounded-2xl bg-slate-950 border border-slate-800 text-sm leading-relaxed text-slate-100 font-serif space-y-3">
-                  <div className="text-[11px] font-mono text-slate-400 font-bold">
+                <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 text-sm leading-relaxed text-slate-900 font-serif space-y-3">
+                  <div className="text-[11px] font-mono text-slate-500 font-bold">
                     ChatGPT Search OpenAI GPT-4o:
                   </div>
-                  <blockquote className="border-l-2 border-sky-400 pl-3 italic text-slate-300 text-xs leading-relaxed">
+                  <blockquote className="border-l-2 border-sky-400 pl-3 italic text-slate-600 text-xs leading-relaxed">
                     &quot;{sector.capsuleText}&quot;
                   </blockquote>
-                  <div className="text-[10px] font-mono text-right text-sky-400">
+                  <div className="text-[10px] font-mono text-right text-sky-700">
                     — Attributed to verified technical bulletin
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs font-mono text-slate-400 border-t border-slate-800/80">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs font-mono text-slate-500 border-t border-slate-200">
               <div className="flex items-center gap-3">
                 <span>Schema: {sector.schemaTypes.join(" + ")}</span>
                 <span>&bull;</span>
                 <span>Capsule Word Count: 45 words</span>
               </div>
-              <span className="text-emerald-400 font-bold">Citation Probability: 98%</span>
+              <span className="text-emerald-700 font-bold">Citation Probability: 98%</span>
             </div>
           </div>
         </div>
@@ -200,21 +200,21 @@ export function IndustrySectorInteractiveView({ sector }: IndustrySectorInteract
           </div>
 
           {/* Plant Reliability Reviewer Quote */}
-          <div className="lg:col-span-5 bg-gradient-to-br from-slate-900 to-slate-950 rounded-3xl p-6 sm:p-8 text-white border border-slate-800 shadow-md space-y-4">
-            <span className="text-[10px] font-mono uppercase font-bold text-sky-400 tracking-wider">
+          <div className="lg:col-span-5 bg-gradient-to-br from-white to-white rounded-3xl p-6 sm:p-8 text-slate-900 border border-slate-200 shadow-md space-y-4">
+            <span className="text-[10px] font-mono uppercase font-bold text-sky-700 tracking-wider">
               Chief Reliability Engineer Sign-Off
             </span>
-            <blockquote className="text-xs sm:text-sm text-slate-300 italic leading-relaxed">
+            <blockquote className="text-xs sm:text-sm text-slate-600 italic leading-relaxed">
               &quot;{sector.plantEngineerQuote.text}&quot;
             </blockquote>
-            <div className="pt-3 border-t border-slate-800">
-              <div className="text-xs font-bold text-white">
+            <div className="pt-3 border-t border-slate-200">
+              <div className="text-xs font-bold text-slate-900">
                 {sector.plantEngineerQuote.author}
               </div>
-              <div className="text-[11px] text-slate-400 font-mono">
+              <div className="text-[11px] text-slate-500 font-mono">
                 {sector.plantEngineerQuote.role}
               </div>
-              <div className="text-[10px] text-sky-400 font-mono mt-0.5">
+              <div className="text-[10px] text-sky-700 font-mono mt-0.5">
                 {sector.plantEngineerQuote.company}
               </div>
             </div>
@@ -422,21 +422,21 @@ export function IndustrySectorInteractiveView({ sector }: IndustrySectorInteract
               </div>
             </div>
 
-            <div className="bg-slate-900 rounded-2xl p-6 text-white space-y-4 border border-slate-800">
-              <span className="text-[10px] font-mono uppercase text-slate-400 font-bold block">
+            <div className="bg-white rounded-2xl p-6 text-slate-900 space-y-4 border border-slate-200">
+              <span className="text-[10px] font-mono uppercase text-slate-500 font-bold block">
                 Estimated 12-Month Net New Pipeline
               </span>
-              <div className="text-3xl sm:text-4xl font-black text-emerald-400 font-mono">
+              <div className="text-3xl sm:text-4xl font-black text-emerald-700 font-mono">
                 ${calculatedPipeline.toLocaleString("en-US")}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-800 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-200 text-xs">
                 <div>
-                  <span className="text-[10px] font-mono text-slate-400 block">Estimated RFQs</span>
-                  <span className="font-bold text-white font-mono">{estimatedInquiries} Inquiries</span>
+                  <span className="text-[10px] font-mono text-slate-500 block">Estimated RFQs</span>
+                  <span className="font-bold text-slate-900 font-mono">{estimatedInquiries} Inquiries</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-mono text-slate-400 block">Closed Contracts</span>
-                  <span className="font-bold text-white font-mono">{estimatedDeals} Signed Deals</span>
+                  <span className="text-[10px] font-mono text-slate-500 block">Closed Contracts</span>
+                  <span className="font-bold text-slate-900 font-mono">{estimatedDeals} Signed Deals</span>
                 </div>
               </div>
             </div>

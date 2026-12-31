@@ -42,38 +42,16 @@ export async function POST(
       return errorResponse('Decision must be either "approve" or "changes_requested".', 400);
     }
 
-    // Resolve reviewer
-    let activeReviewer = null;
-    if (typeof reviewerId === "string" && reviewerId.trim()) {
-      const candidate = await db.expertReviewer.findUnique({ where: { id: reviewerId.trim() } });
-      if (candidate && (candidate.organizationId === user.organizationId || candidate.organizationId === "global")) {
-        activeReviewer = candidate;
-      }
-    }
+    // The signature is always the signed-in person's own reviewer profile, never one picked from a list.
+    const profiles = await db.expertReviewer.findMany({
+      where: { OR: [{ organizationId: user.organizationId }, { organizationId: "global" }] },
+    });
+    const activeReviewer = profiles.find((profile) => profile.userId === user.id);
     if (!activeReviewer) {
-      // Check if page already has an assigned reviewer
-      const existingReview = await db.pageReview.findUnique({
-        where: { draftId: draft.id },
-        include: { reviewer: true },
-      });
-      if (existingReview?.reviewer) {
-        activeReviewer = existingReview.reviewer;
-      } else {
-        // Fallback to first available reviewer
-        const reviewers = await db.expertReviewer.findMany({
-          where: {
-            OR: [
-              { organizationId: user.organizationId },
-              { organizationId: "global" },
-            ],
-          },
-        });
-        activeReviewer = reviewers[0] || null;
-      }
+      return errorResponse("Your account has no reviewer profile. Ask an administrator to add one linked to your email.", 403);
     }
-
-    if (!activeReviewer) {
-      return errorResponse("No qualified expert reviewer found. Please create or assign a reviewer first.", 400);
+    if (typeof reviewerId === "string" && reviewerId && reviewerId !== activeReviewer.id) {
+      return errorResponse("You can only sign off as yourself.", 403);
     }
 
     const reviewStatus = decision === "approve" ? ReviewStatus.APPROVED : ReviewStatus.CHANGES_REQUESTED;

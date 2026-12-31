@@ -40,28 +40,28 @@ export default async function BlogPostPage({
   const related = relatedPosts(post);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 font-humanist">
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-humanist">
       <ReadingProgress />
       <PublicNavbar />
 
       <main className="flex-1 py-16 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto space-y-10">
           {/* Breadcrumbs */}
-          <nav aria-label="Breadcrumb" className="text-xs font-mono text-slate-400">
+          <nav aria-label="Breadcrumb" className="text-xs font-mono text-slate-500">
             <ol className="flex items-center gap-2">
               <li>
-                <Link href="/" className="hover:text-slate-200">
+                <Link href="/" className="hover:text-slate-800">
                   Home
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
               <li>
-                <Link href="/blog" className="hover:text-slate-200">
+                <Link href="/blog" className="hover:text-slate-800">
                   Blog
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
-              <li aria-current="page" className="text-cyan-400 font-bold truncate max-w-[200px] sm:max-w-none">
+              <li aria-current="page" className="text-cyan-700 font-bold truncate max-w-[200px] sm:max-w-none">
                 {post.title}
               </li>
             </ol>
@@ -70,12 +70,12 @@ export default async function BlogPostPage({
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-12">
             <article className="min-w-0 space-y-10">
               {/* Article Header */}
-              <header className="space-y-4 border-b border-slate-800 pb-8">
-                <span className="text-[11px] font-mono uppercase font-bold tracking-widest text-cyan-400 bg-cyan-950/60 border border-cyan-800/60 px-3 py-1 rounded-full">
+              <header className="space-y-4 border-b border-slate-200 pb-8">
+                <span className="text-[11px] font-mono uppercase font-bold tracking-widest text-cyan-700 bg-cyan-50 border border-cyan-200 px-3 py-1 rounded-full">
                   {post.category}
                 </span>
-                <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight">{post.title}</h1>
-                <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-slate-400 pt-2">
+                <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">{post.title}</h1>
+                <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-slate-500 pt-2">
                   <time dateTime={blogPostIsoDate(post)}>Published: {post.date}</time>
                   <span aria-hidden="true">•</span>
                   <span>{post.readTime}</span>
@@ -87,25 +87,25 @@ export default async function BlogPostPage({
                 </div>
               </header>
 
-              <p className="text-lg text-slate-100 font-semibold leading-relaxed border-l-4 border-cyan-500 pl-4">
+              <p className="text-lg text-slate-900 font-semibold leading-relaxed border-l-4 border-cyan-500 pl-4">
                 {content.intro}
               </p>
 
               {/* Key takeaways */}
               <aside
                 aria-labelledby="key-takeaways-heading"
-                className="bg-slate-900/70 border border-cyan-800/40 rounded-xl p-6 space-y-3"
+                className="bg-white border border-cyan-200 rounded-xl p-6 space-y-3"
               >
                 <h2
                   id="key-takeaways-heading"
-                  className="text-xs font-mono uppercase font-bold tracking-widest text-cyan-400"
+                  className="text-xs font-mono uppercase font-bold tracking-widest text-cyan-700"
                 >
                   Key takeaways
                 </h2>
-                <ul className="space-y-2 text-sm sm:text-base text-slate-200">
+                <ul className="space-y-2 text-sm sm:text-base text-slate-800">
                   {content.keyTakeaways.map((item) => (
                     <li key={item} className="flex gap-3">
-                      <span aria-hidden="true" className="text-cyan-400 font-bold">
+                      <span aria-hidden="true" className="text-cyan-700 font-bold">
                         &#10003;
                       </span>
                       <span>{item}</span>
@@ -115,10 +115,10 @@ export default async function BlogPostPage({
               </aside>
 
               {/* Mobile table of contents */}
-              <details className="lg:hidden group bg-slate-900 border border-slate-800 rounded-xl">
-                <summary className="cursor-pointer list-none px-5 py-4 flex items-center justify-between text-sm font-bold text-white">
+              <details className="lg:hidden group bg-white border border-slate-200 rounded-xl">
+                <summary className="cursor-pointer list-none px-5 py-4 flex items-center justify-between text-sm font-bold text-slate-900">
                   <span>On this page</span>
-                  <span aria-hidden="true" className="text-cyan-400 transition-transform group-open:rotate-180">
+                  <span aria-hidden="true" className="text-cyan-700 transition-transform group-open:rotate-180">
                     &#9662;
                   </span>
                 </summary>
@@ -128,10 +128,10 @@ export default async function BlogPostPage({
               </details>
 
               {/* Body */}
-              <div className="text-slate-300 text-sm sm:text-base leading-relaxed space-y-10">
+              <div className="text-slate-600 text-sm sm:text-base leading-relaxed space-y-10">
                 {content.sections.map((section, index) => (
                   <section key={section.id} aria-labelledby={section.id} className="space-y-4">
-                    <h2 id={section.id} className="scroll-mt-24 text-xl sm:text-2xl font-bold text-white">
+                    <h2 id={section.id} className="scroll-mt-24 text-xl sm:text-2xl font-bold text-slate-900">
                       <span className="text-cyan-500 font-mono mr-2">{index + 1}.</span>
                       {section.heading}
                     </h2>
@@ -139,14 +139,14 @@ export default async function BlogPostPage({
                       <p key={paragraph.slice(0, 48)}>{paragraph}</p>
                     ))}
                     {section.bullets && section.bullets.length > 0 && (
-                      <ul className="list-disc pl-5 space-y-2 text-slate-400 marker:text-cyan-500">
+                      <ul className="list-disc pl-5 space-y-2 text-slate-500 marker:text-cyan-500">
                         {section.bullets.map((bullet) => (
                           <li key={bullet}>{bullet}</li>
                         ))}
                       </ul>
                     )}
                     {section.callout && (
-                      <div className="bg-slate-900 border border-slate-800 border-l-4 border-l-cyan-500 rounded-xl p-4 text-sm text-cyan-100">
+                      <div className="bg-white border border-slate-200 border-l-4 border-l-cyan-500 rounded-xl p-4 text-sm text-cyan-700">
                         {section.callout}
                       </div>
                     )}
@@ -155,39 +155,39 @@ export default async function BlogPostPage({
 
                 {/* FAQ */}
                 <section aria-labelledby="faq" className="space-y-4">
-                  <h2 id="faq" className="scroll-mt-24 text-xl sm:text-2xl font-bold text-white">
+                  <h2 id="faq" className="scroll-mt-24 text-xl sm:text-2xl font-bold text-slate-900">
                     Frequently asked questions
                   </h2>
                   <div className="space-y-3">
                     {content.faq.map((item) => (
                       <details
                         key={item.q}
-                        className="group bg-slate-900 border border-slate-800 rounded-xl open:border-cyan-800/60"
+                        className="group bg-white border border-slate-200 rounded-xl open:border-cyan-200"
                       >
-                        <summary className="cursor-pointer list-none px-5 py-4 flex items-start justify-between gap-4 font-semibold text-white">
+                        <summary className="cursor-pointer list-none px-5 py-4 flex items-start justify-between gap-4 font-semibold text-slate-900">
                           <span>{item.q}</span>
                           <span
                             aria-hidden="true"
-                            className="text-cyan-400 font-mono transition-transform group-open:rotate-45"
+                            className="text-cyan-700 font-mono transition-transform group-open:rotate-45"
                           >
                             +
                           </span>
                         </summary>
-                        <p className="px-5 pb-5 text-slate-300">{item.a}</p>
+                        <p className="px-5 pb-5 text-slate-600">{item.a}</p>
                       </details>
                     ))}
                   </div>
                 </section>
               </div>
 
-              <div className="border-t border-slate-800 pt-6">
+              <div className="border-t border-slate-200 pt-6">
                 <ShareButtons url={canonicalUrl} title={post.title} />
               </div>
 
               {/* CTA */}
-              <div className="bg-gradient-to-r from-slate-900 to-cyan-950/40 border border-cyan-800/40 rounded-xl p-6 space-y-4">
-                <h2 className="text-lg font-bold text-white">How visible is your catalog to AI answer engines?</h2>
-                <p className="text-sm text-slate-300 leading-relaxed">
+              <div className="bg-gradient-to-r from-white to-cyan-50 border border-cyan-200 rounded-xl p-6 space-y-4">
+                <h2 className="text-lg font-bold text-slate-900">How visible is your catalog to AI answer engines?</h2>
+                <p className="text-sm text-slate-600 leading-relaxed">
                   Get a free audit of how your product pages, structured data and spec content perform in search
                   and AI answers, or book a walkthrough of the ForgeFlow platform with our team.
                 </p>
@@ -200,7 +200,7 @@ export default async function BlogPostPage({
                   </Link>
                   <Link
                     href="/demo"
-                    className="px-4 py-2.5 rounded-xl border border-slate-700 hover:bg-slate-800 text-slate-300 font-bold text-xs uppercase tracking-wider transition"
+                    className="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-200 text-slate-600 font-bold text-xs uppercase tracking-wider transition"
                   >
                     Book a Live Demo
                   </Link>
@@ -221,8 +221,8 @@ export default async function BlogPostPage({
 
           {/* Related articles */}
           {related.length > 0 && (
-            <section aria-labelledby="related-heading" className="border-t border-slate-800 pt-10 space-y-6">
-              <h2 id="related-heading" className="text-xl sm:text-2xl font-bold text-white">
+            <section aria-labelledby="related-heading" className="border-t border-slate-200 pt-10 space-y-6">
+              <h2 id="related-heading" className="text-xl sm:text-2xl font-bold text-slate-900">
                 Related articles
               </h2>
               <ul className="grid gap-6 md:grid-cols-3">
@@ -230,7 +230,7 @@ export default async function BlogPostPage({
                   <li key={rp.slug}>
                     <Link
                       href={`/blog/${rp.slug}`}
-                      className="group block h-full bg-slate-900 border border-slate-800 hover:border-cyan-800/60 rounded-xl p-5 space-y-3 transition"
+                      className="group block h-full bg-slate-100 border border-slate-200 hover:border-cyan-200 rounded-xl p-5 space-y-3 transition"
                     >
                       <span className="text-[10px] font-mono uppercase font-bold tracking-widest text-cyan-400">
                         {rp.category}

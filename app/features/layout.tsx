@@ -3,7 +3,7 @@ import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
   title: "Platform Features | ForgeFlow — Industrial AEO Suite",
-  description: "Live AI answer engine simulator (Google AI Overviews, Perplexity, ChatGPT), deterministic engineering QA studio, 3D CAD inspector and 1-click headless CMS publishing for industrial OEMs.",
+  description: "Industrial draft generation, engineer sign-off, JSON-LD, CMS publishing and enquiry capture for equipment manufacturers.",
   path: "/features",
 });
 

@@ -289,7 +289,7 @@ export function ScheduledPublishQueue() {
               {xmlCopied ? "Copied to clipboard!" : "Copy XML"}
             </button>
           </div>
-          <pre className="rounded-lg bg-slate-900 p-4 text-xs font-mono text-green-400 overflow-x-auto max-h-64 whitespace-pre-wrap">
+          <pre className="rounded-lg bg-white p-4 text-xs font-mono text-green-700 overflow-x-auto max-h-64 whitespace-pre-wrap">
             {sitemapXml}
           </pre>
           <p className="text-xs text-slate-400 mt-2">

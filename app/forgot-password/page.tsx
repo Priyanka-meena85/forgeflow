@@ -84,7 +84,7 @@ export default function ForgotPasswordPage() {
 
               <Link
                 href="/"
-                className="w-full inline-flex justify-center py-2.5 px-4 rounded-xl shadow-xs text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition"
+                className="w-full inline-flex justify-center py-2.5 px-4 rounded-xl shadow-xs text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 transition"
               >
                 Return to Sign In
               </Link>

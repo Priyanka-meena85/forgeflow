@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import type { UserRole } from "@prisma/client";
 import { AuthProvider, useAuth } from "@/components/AuthProvider";
@@ -9,7 +10,10 @@ import type { OemDoc } from "@/components/OemRagManager";
 import type { AeoQuery } from "@/components/AeoCitationMonitor";
 import type { CmsIntegration } from "@/components/CmsPublishingManager";
 import type { InvoiceItem } from "@/components/EnterpriseInvoicingManager";
-import { ExecutiveAuditReportModal } from "@/components/ExecutiveAuditReportModal";
+import { TabErrorBoundary } from "@/components/TabErrorBoundary";
+import { DemoNotice } from "@/components/DemoNotice";
+import { PLANS, PLAN_POINTS, pagesLabel, usd } from "@/lib/plans";
+import { DeviceSessionsCard } from "@/components/DeviceSessionsCard";
 
 const TabLoadingSkeleton = () => (
   <div className="flex items-center justify-center p-16 text-zinc-500 font-mono text-xs">
@@ -20,6 +24,8 @@ const TabLoadingSkeleton = () => (
   </div>
 );
 
+const ExecutiveAuditReportModal = dynamic(() => import("@/components/ExecutiveAuditReportModal").then((m) => m.ExecutiveAuditReportModal), { ssr: false });
+const CommandPaletteModal = dynamic(() => import("@/components/CommandPaletteModal").then((m) => m.CommandPaletteModal), { ssr: false });
 const OemRagManager = dynamic(() => import("@/components/OemRagManager").then((m) => m.OemRagManager), { loading: TabLoadingSkeleton, ssr: false });
 const InteractiveDiagnosticStudio = dynamic(() => import("@/components/InteractiveDiagnosticStudio").then((m) => m.InteractiveDiagnosticStudio), { loading: TabLoadingSkeleton, ssr: false });
 const AeoCitationMonitor = dynamic(() => import("@/components/AeoCitationMonitor").then((m) => m.AeoCitationMonitor), { loading: TabLoadingSkeleton, ssr: false });
@@ -75,7 +81,6 @@ export type { TabKey, QAStatus, ExpertReviewer, PageReview, Draft, NavItem, NavS
 import { navItems, ADMIN_ONLY_TABS, navSections, executiveNavSections } from "@/config/dashboardNavigation";
 import { verticalTaxonomies, defaultForm } from "@/config/verticalTaxonomies";
 import { demoReviewDrafts } from "@/config/demoDrafts";
-import { CommandPaletteModal } from "@/components/CommandPaletteModal";
 import { OnboardingChecklistWidget } from "@/components/OnboardingChecklistWidget";
 import { UnsavedChangesGuardModal } from "@/components/UnsavedChangesGuardModal";
 import { ToastNotificationHost, type ToastItem } from "@/components/ToastNotificationHost";
@@ -116,6 +121,22 @@ function AnimatedCounter({ value, prefix = "", suffix = "" }: { value: number; p
       {suffix}
     </span>
   );
+}
+
+function stageFromStatus(status: unknown): Draft["stage"] {
+  switch (String(status).toLowerCase()) {
+    case "published":
+      return "Published";
+    case "approved":
+      return "Approved";
+    case "changes_requested":
+      return "Changes requested";
+    case "rejected":
+    case "archived":
+      return "Rejected";
+    default:
+      return "In Review";
+  }
 }
 
 export default function ForgeFlowApp() {
@@ -322,6 +343,7 @@ function ForgeFlowWorkspace() {
   } | null>(null);
   const [signOffDecision, setSignOffDecision] = useState<"approve" | "changes_requested">("approve");
   const [signOffReviewerId, setSignOffReviewerId] = useState("");
+  const myReviewer = reviewers.find((reviewer) => reviewer.userId === user?.id);
   const [signOffNotes, setSignOffNotes] = useState("");
   const [signOffChecklist, setSignOffChecklist] = useState({
     specAccuracy: true,
@@ -330,6 +352,7 @@ function ForgeFlowWorkspace() {
     schemaValid: true,
   });
   const [newReviewerName, setNewReviewerName] = useState("");
+  const [newReviewerEmail, setNewReviewerEmail] = useState("");
   const [newReviewerJobTitle, setNewReviewerJobTitle] = useState("");
   const [newReviewerCredentials, setNewReviewerCredentials] = useState("");
   const [newReviewerExp, setNewReviewerExp] = useState(10);
@@ -432,6 +455,69 @@ function ForgeFlowWorkspace() {
     [isEditingDraft, activeTab]
   );
 
+  useEffect(() => {
+    document.getElementById("dashboard-scroll")?.scrollTo({ top: 0 });
+    const strip = document.querySelector<HTMLElement>('nav[aria-label="Workspace navigation"]');
+    const current = strip?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (strip && current) {
+      strip.scrollTo({ left: current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2, behavior: "smooth" });
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileMenuOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    if (!actionMessage) return;
+    const failed = /fail|error|could not|cannot|denied|invalid|required|network/i.test(actionMessage);
+    addToast(actionMessage, failed ? "error" : "success");
+    setActionMessage("");
+  }, [actionMessage, addToast]);
+
+  const selectDraft = (id: string | number) => {
+    if (isEditingDraft && id !== selectedDraftId) {
+      addToast("Save or cancel your edits before opening another draft.", "info");
+      return;
+    }
+    setSelectedDraftId(id);
+  };
+
+  // Deep links: /dashboard?tab=Publishing%20Pipeline opens that section, and Back returns to the last one
+  const tabFromUrl = useRef(false);
+  useEffect(() => {
+    const open = () => {
+      const tab = new URLSearchParams(window.location.search).get("tab") ?? "Mission Control";
+      if (!navSections.some((section) => section.items.some((item) => item.label === tab)) && tab !== "Mission Control") return;
+      tabFromUrl.current = true;
+      setActiveTab(tab as TabKey);
+    };
+    open();
+    window.addEventListener("popstate", open);
+    return () => window.removeEventListener("popstate", open);
+    // navSections is static for the life of the page
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const firstTabSync = useRef(true);
+  useEffect(() => {
+    if (firstTabSync.current) {
+      firstTabSync.current = false;
+      return;
+    }
+    const url = new URL(window.location.href);
+    if ((url.searchParams.get("tab") ?? "Mission Control") === activeTab) {
+      tabFromUrl.current = false;
+      return;
+    }
+    url.searchParams.set("tab", activeTab);
+    window.history[tabFromUrl.current ? "replaceState" : "pushState"](null, "", url);
+    tabFromUrl.current = false;
+  }, [activeTab]);
+
   const handleConfirmDiscardTabSwitch = useCallback(() => {
     setIsEditingDraft(false);
     setShowUnsavedGuard(false);
@@ -469,6 +555,7 @@ function ForgeFlowWorkspace() {
     createdAt: string;
   }>>([]);
 
+  const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("annual");
   const [billingUsage, setBillingUsage] = useState<{
     plan: string;
     planName: string;
@@ -660,7 +747,18 @@ function ForgeFlowWorkspace() {
       const data = await res.json();
       if (data.draft) {
         setReviewDrafts((prev) =>
-          prev.map((d) => (d.id === selectedDraft.id ? { ...d, ...data.draft } : d))
+          prev.map((d) =>
+            d.id === selectedDraft.id
+              ? {
+                  ...d,
+                  ...data.draft,
+                  schema: typeof data.draft.schema === "string" ? data.draft.schema : JSON.stringify(data.draft.schema, null, 2),
+                  stage: stageFromStatus(data.draft.status),
+                  // Edited text needs a fresh engineer sign-off (the server resets it too)
+                  pageReview: d.pageReview?.status === "APPROVED" ? { ...d.pageReview, status: "PENDING" as const } : d.pageReview,
+                }
+              : d,
+          )
         );
         setIsEditingDraft(false);
         setActionMessage(`Revisions to "${editDraftTitle}" saved to database successfully.`);
@@ -851,16 +949,7 @@ function ForgeFlowWorkspace() {
           if (draftData.drafts && draftData.drafts.length > 0) {
             const mapped = draftData.drafts.map((d): Draft => ({
               ...d,
-              stage:
-                d.status === "published"
-                  ? "Published"
-                  : d.status === "approved"
-                    ? "Approved"
-                    : d.status === "changes_requested"
-                      ? "Changes requested"
-                      : d.status === "rejected"
-                        ? "Rejected"
-                        : "In Review",
+              stage: stageFromStatus(d.status),
               qa: {
                 wordCount: "Review",
                 faqCount: "Review",
@@ -876,8 +965,9 @@ function ForgeFlowWorkspace() {
             setReviewDrafts(mapped);
             setSelectedDraftId(mapped[0]?.id ?? "");
           } else {
-            setReviewDrafts(demoReviewDrafts);
-            setSelectedDraftId(demoReviewDrafts[0]?.id ?? "");
+            const examples = user?.organization?.id === "seed-org-industrial" ? demoReviewDrafts : [];
+            setReviewDrafts(examples);
+            setSelectedDraftId(examples[0]?.id ?? "");
           }
 
           if (workspaceResponse.ok && workspaceData.organization) {
@@ -1034,7 +1124,7 @@ function ForgeFlowWorkspace() {
       const response = await fetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan }),
+        body: JSON.stringify({ plan, cycle: billingCycle }),
       });
       const data = (await response.json()) as { url?: string; error?: string };
       if (!response.ok || !data.url) throw new Error(data.error ?? "Could not start checkout.");
@@ -1168,75 +1258,38 @@ function ForgeFlowWorkspace() {
   }
 
   // Execute Animated Closed-Loop Auto-Patch
-  function runAutoPatch() {
+  async function runAutoPatch() {
+    if (!selectedDraft || isPatching) return;
     setIsPatching(true);
     setPatchStep(1);
-    setActionMessage("Step 1/4: Validating word count band (2,800–3,500 words) & detecting missing CTA…");
-
-    setTimeout(() => {
-      setPatchStep(2);
-      setActionMessage("Step 2/4: Auto-patching CTA with verified phrasing & injecting allowlisted 3-A / ASME links…");
-    }, 400);
-
-    setTimeout(() => {
-      setPatchStep(3);
-      setActionMessage("Step 3/4: Enforcing 5+ FAQ items & stripping forbidden styling elements…");
-    }, 800);
-
-    setTimeout(() => {
-      setPatchStep(4);
-      setActionMessage("Step 4/4: Compiling nested FAQPage, Article & HowTo JSON-LD schema with Answer-First formatting…");
-    }, 1200);
-
-    const targetDraft = selectedDraft;
-    const draftEquipment = targetDraft.equipment || activeEquipment;
-    const draftStandard = targetDraft.standard || activeStandard;
-
-    setTimeout(() => {
+    try {
+      const res = await fetch(`/api/drafts/${encodeURIComponent(String(selectedDraft.id))}/auto-patch`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Auto-patch failed.");
+      if (data.changed === false) {
+        setActionMessage(data.message);
+        return;
+      }
       setReviewDrafts((current) =>
-        current.map((draft) => {
-          if (draft.id === targetDraft.id) {
-            return {
-              ...draft,
-              qa: {
-                wordCount: "Pass",
-                faqCount: "Pass",
-                ctaCount: "Pass",
-                linkAllowlist: "Pass",
-                uniqueness: "Pass",
-                fluffFilter: "Pass",
-                aeoCapsule: "Pass",
-                riskScore: "Pass",
-              },
-              sections: [
-                ...draft.sections.map((sec) => ({
-                  ...sec,
-                  body: sec.body
-                    .replace(/game-changer/gi, "engineered solution")
-                    .replace(/revolutionary/gi, "high-reliability")
-                    .replace(/fast-paced/gi, "high-throughput"),
-                })),
-                {
-                  heading: `Verified Engineering Next Steps: ${draftEquipment} Protocol`,
-                  body: `Download our verified ${draftEquipment} Diagnostic & Maintenance Checklist compliant with ${draftStandard}, or schedule an application engineering audit to calibrate equipment tolerances.`,
-                },
-              ],
-            };
-          }
-          return draft;
-        }),
+        current.map((d) =>
+          d.id === selectedDraft.id
+            ? {
+                ...d,
+                sections: data.draft.sections,
+                stage: stageFromStatus(data.draft.status),
+                qa: { ...d.qa, ctaCount: "Pass" },
+                pageReview: d.pageReview?.status === "APPROVED" ? { ...d.pageReview, status: "PENDING" as const } : d.pageReview,
+              }
+            : d,
+        ),
       );
+      setActionMessage(data.message);
+    } catch (error) {
+      setActionMessage(error instanceof Error ? error.message : "Auto-patch failed.");
+    } finally {
       setIsPatching(false);
       setPatchStep(0);
-      setActionMessage(`Auto-Patch Successful: Injected ${draftEquipment} (${draftStandard}) CTA and validated QA rules.`);
-
-      // Sync auto-patch to PostgreSQL
-      if (selectedDraft?.id && !String(selectedDraft.id).startsWith("demo-")) {
-        fetch(`/api/drafts/${encodeURIComponent(String(selectedDraft.id))}/auto-patch`, {
-          method: "POST",
-        }).catch((err) => console.warn("Auto-patch DB sync deferred:", err));
-      }
-    }, 1600);
+    }
   }
 
   // Update Draft Status
@@ -1277,15 +1330,7 @@ function ForgeFlowWorkspace() {
       );
       setReviewComment("");
 
-      // Closed-loop workflow: "Changes requested" routes back to AI engine
-      if (action === "request_changes") {
-        setActionMessage(`Changes requested. Routing back to AI engine to fix rule violations and regenerate compliant sections…`);
-        setTimeout(() => {
-          void runAutoPatch();
-        }, 350);
-      } else {
-        setActionMessage(`Draft stage updated: ${stage}`);
-      }
+      setActionMessage(`Draft stage updated: ${stage}`);
     } catch (error) {
       setActionMessage(error instanceof Error ? error.message : "Update failed.");
     } finally {
@@ -1308,19 +1353,16 @@ function ForgeFlowWorkspace() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Publishing failed");
 
-      const pubUrl = data.publishedUrl || `https://specs.accudrive.io/journal/2026/${selectedDraft.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-      const canUrl = `https://specs.accudrive.io/articles/${selectedDraft.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-
       setCmsPublishSuccess({
-        publishedUrl: pubUrl,
-        canonicalUrl: canUrl,
-        provider: selectedCmsProvider,
+        publishedUrl: data.publishedUrl ?? "",
+        canonicalUrl: data.publishedUrl ?? "",
+        provider: data.provider,
       });
 
       setReviewDrafts((current) =>
         current.map((d) => (d.id === selectedDraft.id ? { ...d, stage: "Published" } : d))
       );
-      setActionMessage(`Draft successfully syndicated 1-click to ${selectedCmsProvider}!`);
+      setActionMessage(data.message);
       refreshCmsIntegrations();
     } catch (err: unknown) {
       setActionMessage(err instanceof Error ? err.message : "1-Click publish failed.");
@@ -1369,7 +1411,6 @@ function ForgeFlowWorkspace() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           decision: signOffDecision,
-          reviewerId: signOffReviewerId || selectedDraft.pageReview?.reviewerId || reviewers[0]?.id,
           reviewerNotes: signOffNotes,
           verificationItems: activeChecklistItems,
         }),
@@ -1412,12 +1453,14 @@ function ForgeFlowWorkspace() {
           yearsOfExperience: newReviewerExp,
           linkedInUrl: newReviewerLinkedIn || null,
           bio: newReviewerBio || null,
+          userEmail: newReviewerEmail,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create reviewer.");
       setReviewers((prev) => [...prev, data.reviewer]);
       setNewReviewerName("");
+      setNewReviewerEmail("");
       setNewReviewerJobTitle("");
       setNewReviewerCredentials("");
       setNewReviewerLinkedIn("");
@@ -1425,6 +1468,25 @@ function ForgeFlowWorkspace() {
       setActionMessage(`Added ${data.reviewer.name} to engineering reviewer directory.`);
     } catch (err) {
       setActionMessage(err instanceof Error ? err.message : "Failed to create reviewer.");
+    } finally {
+      setIsReviewBusy(false);
+    }
+  }
+
+  async function handleLinkReviewer(id: string, userEmail: string) {
+    setIsReviewBusy(true);
+    try {
+      const res = await fetch(`/api/reviewers/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not link this reviewer.");
+      setReviewers((prev) => prev.map((r) => (r.id === id ? data.reviewer : r)));
+      setActionMessage(`${data.reviewer.name} is now linked for sign-off.`);
+    } catch (err) {
+      setActionMessage(err instanceof Error ? err.message : "Could not link this reviewer.");
     } finally {
       setIsReviewBusy(false);
     }
@@ -1650,9 +1712,9 @@ function ForgeFlowWorkspace() {
   }
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-slate-50 text-slate-900 font-sans antialiased">
+    <div className="flex h-dvh w-full overflow-hidden bg-slate-50 text-slate-900 font-sans antialiased">
       {/* SIDEBAR NAVIGATION - FIXED & STICKY LINEAR/STRIPE ENTERPRISE SHELL */}
-      <aside className="w-72 xl:w-80 shrink-0 border-r border-slate-200 bg-white p-4 flex flex-col justify-between hidden lg:flex shadow-xs select-none h-screen sticky top-0 z-20">
+      <aside className="w-64 xl:w-72 shrink-0 border-r border-slate-200 bg-white p-4 flex flex-col justify-between hidden lg:flex shadow-xs select-none h-full sticky top-0 z-20">
         <div className="flex flex-col min-h-0 flex-1">
           {/* Official ForgeFlow Logo Header & Top Bar */}
           <div className="space-y-3 shrink-0 pb-3">
@@ -1681,13 +1743,13 @@ function ForgeFlowWorkspace() {
               onClick={() => setActiveTab("Industrial Analytics")}
               className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-slate-50 text-xs font-semibold text-slate-700 transition group border border-slate-200/70 hover:border-slate-300 cursor-pointer shadow-2xs"
             >
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <div className="w-5 h-5 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-mono font-bold text-[11px] group-hover:bg-sky-100 group-hover:text-sky-700 transition shrink-0">
                   $
                 </div>
                 <span className="font-medium text-slate-800 whitespace-nowrap">Financial overview</span>
               </div>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200/60 font-sans tracking-wide shrink-0">
+              <span className="hidden xl:inline px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200/60 font-sans tracking-wide shrink-0">
                 Agentic
               </span>
             </button>
@@ -1778,7 +1840,7 @@ function ForgeFlowWorkspace() {
                             </span>
                           ) : item.badge ? (
                             <span
-                              className={`px-1.5 py-0.5 text-[8.5px] font-mono rounded font-bold shrink-0 ml-2 ${
+                              className={`hidden xl:inline px-1.5 py-0.5 text-[8.5px] font-mono rounded font-bold shrink-0 ml-2 ${
                                 isActive
                                   ? "bg-sky-200 text-sky-800"
                                   : "bg-slate-100 text-slate-500 border border-slate-200/60"
@@ -2163,17 +2225,53 @@ function ForgeFlowWorkspace() {
         </div>
       )}
 
+      {/* PHONE BOTTOM BAR - one-thumb access to the core workflow */}
+      <nav
+        aria-label="Primary workflow"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        {(
+          [
+            { tab: "Mission Control", label: "Home", icon: "css-icon-home" },
+            { tab: "Taxonomy Matrix", label: "Create", icon: "css-icon-plus" },
+            { tab: "QA Review Studio", label: "Review", icon: "css-icon-check" },
+            { tab: "Publishing Pipeline", label: "Publish", icon: "css-icon-launch" },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.tab}
+            type="button"
+            onClick={() => handleRequestTabSwitch(item.tab)}
+            aria-current={activeTab === item.tab ? "page" : undefined}
+            className={`flex h-16 flex-col items-center justify-center gap-1.5 text-[11px] font-semibold transition active:scale-95 ${
+              activeTab === item.tab ? "bg-sky-50 text-sky-700" : "text-slate-500"
+            }`}
+          >
+            <span aria-hidden="true" className={item.icon}></span>
+            {item.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          className="flex h-16 flex-col items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-500 transition active:scale-95"
+        >
+          <span aria-hidden="true" className="css-icon-menu"></span>
+          More
+        </button>
+      </nav>
+
       {/* MAIN VIEWPORT - INDEPENDENT SCROLLING SURFACE */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto">
+      <div id="dashboard-scroll" className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto pb-20 md:pb-0 [&>*]:shrink-0">
         {/* TOP ANNOUNCEMENT BANNER - SOBER ENTERPRISE */}
         {showAnnouncement && (
-          <div className="bg-slate-900 border-b border-slate-800 px-6 py-2.5 text-slate-200 text-xs flex items-center justify-between shadow-xs">
+          <div className="hidden sm:flex bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 text-slate-800 text-xs flex-wrap items-center justify-between gap-2 shadow-xs">
             <div className="flex items-center gap-2.5 font-medium">
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 uppercase tracking-wider">
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 uppercase tracking-wider">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 radar-ping"></span>
                 Live Announcement
               </span>
-              <span className="text-slate-300">
+              <span className="text-slate-600">
                 <strong>Quick start:</strong> choose a taxonomy, generate a draft, review it, then export HTML.
               </span>
             </div>
@@ -2181,7 +2279,7 @@ function ForgeFlowWorkspace() {
               <button
                 type="button"
                 onClick={() => setActiveTab("AEO Schema Hub")}
-                className="underline font-bold text-sky-400 hover:text-sky-300 transition"
+                className="underline font-bold text-sky-700 hover:text-sky-700 transition"
               >
                 Inspect Schema Engine →
               </button>
@@ -2189,15 +2287,15 @@ function ForgeFlowWorkspace() {
                 type="button"
                 aria-label="Dismiss banner"
                 onClick={() => setShowAnnouncement(false)}
-                className="text-slate-400 hover:text-white transition"
+                className="text-slate-500 hover:text-slate-900 transition"
               ><span className="css-icon-cross"></span></button>
             </div>
           </div>
         )}
 
         {/* Top Header Bar */}
-        <header className="h-16 border-b border-slate-200 bg-white px-4 sm:px-6 flex items-center justify-between shrink-0 shadow-xs">
-          <div className="flex items-center gap-3 sm:gap-4">
+        <header className="sticky top-0 z-30 h-16 border-b border-slate-200 bg-white/95 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between gap-2 shrink-0 shadow-xs">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -2206,10 +2304,10 @@ function ForgeFlowWorkspace() {
             >
               <span className="css-icon-menu"></span>
             </button>
-            <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200/90 shadow-2xs">
+            <span className="truncate text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200/90 shadow-2xs">
               {activeTab}
             </span>
-            <span className="text-xs text-slate-500 hidden sm:inline">
+            <span className="truncate text-xs text-slate-500 hidden xl:inline">
               Tenant: <strong className="text-slate-800 font-semibold">{organizationName}</strong> ({userEmail})
             </span>
             <span className={`hidden md:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
@@ -2223,14 +2321,14 @@ function ForgeFlowWorkspace() {
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-xs text-emerald-800 font-medium shadow-2xs">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3 whitespace-nowrap">
+            <div className="hidden sm:flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-xs text-emerald-800 font-medium shadow-2xs">
               <span className="relative flex h-2 w-2">
                 <span className="radar-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className={`relative inline-flex rounded-full h-2 w-2 ${workspaceLoading ? "bg-amber-500" : "bg-emerald-500"}`}></span>
               </span>
-              <span className="font-mono text-xs hidden sm:inline">{workspaceLoading ? "Loading workspace" : "Workspace active"}</span>
-              <span className="font-mono text-xs sm:hidden">{workspaceLoading ? "Syncing" : "Active"}</span>
+              <span className="font-mono text-xs hidden xl:inline">{workspaceLoading ? "Loading workspace" : "Workspace active"}</span>
+              <span className="font-mono text-xs xl:hidden">{workspaceLoading ? "Syncing" : "Active"}</span>
             </div>
 
             {/* Cmd+K Command Palette Trigger Button */}
@@ -2265,7 +2363,7 @@ function ForgeFlowWorkspace() {
           </div>
         </header>
 
-        <nav aria-label="Workspace navigation" className="flex gap-1.5 overflow-x-auto border-b border-slate-200 bg-white/95 backdrop-blur-sm px-3 py-2 lg:hidden scrollbar-none shadow-2xs">
+        <nav aria-label="Workspace navigation" className="sticky top-16 z-20 flex gap-1.5 overflow-x-auto whitespace-nowrap border-b border-slate-200 bg-white/95 backdrop-blur-sm px-3 py-2 lg:hidden scrollbar-none shadow-2xs">
           {navItems.map((item) => (
             <button
               key={item.label}
@@ -2283,7 +2381,7 @@ function ForgeFlowWorkspace() {
 
         {/* Email Verification Alert Banner */}
         {user && !user.emailVerified && (
-          <div className="mx-6 mt-4 p-3.5 rounded-xl border border-amber-300 bg-amber-50 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-3 shadow-xs animate-fade-in">
+          <div className="mx-4 sm:mx-6 mt-4 p-3.5 rounded-xl border border-amber-300 bg-amber-50 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-3 shadow-xs animate-fade-in">
             <div className="flex items-center gap-2.5">
               <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
               <span>
@@ -2301,20 +2399,9 @@ function ForgeFlowWorkspace() {
           </div>
         )}
 
-        {/* Legacy action message kept for backward compat — fires toast on mount */}
-        {actionMessage ? (
-          <div className="mx-6 mt-4 p-3.5 rounded-xl border border-sky-200 bg-sky-50 text-xs text-sky-900 flex items-center justify-between shadow-xs animate-fade-in">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-sky-600"></span>
-              <span className="font-medium">{actionMessage}</span>
-            </div>
-            <button type="button" aria-label="Dismiss message" onClick={() => setActionMessage("")} className="text-sky-600 hover:text-sky-900 font-bold"><span className="css-icon-cross"></span></button>
-          </div>
-        ) : null}
-
         {/* Onboarding Checklist (Mission Control only — collapses after first completion) */}
         {activeTab === "Mission Control" && (
-          <div className="px-6 pt-5">
+          <div className="px-4 sm:px-6 pt-5">
             <OnboardingChecklistWidget
               onNavigateTab={(tab) => handleRequestTabSwitch(tab)}
               drafts={reviewDrafts}
@@ -2323,6 +2410,8 @@ function ForgeFlowWorkspace() {
           </div>
         )}
 
+        <TabErrorBoundary resetKey={activeTab}>
+        <DemoNotice tab={activeTab} />
         {/* SOC2 / ISO 27001 ROLE-BASED ACCESS CONTROL GUARD FOR ADMIN MODULES */}
         {ADMIN_ONLY_TABS.includes(activeTab) && !isAdmin && (
           <div className="p-8 max-w-2xl mx-auto my-12 bg-white rounded-3xl border border-slate-200 text-center space-y-4 shadow-sm animate-fade-in font-humanist">
@@ -2358,7 +2447,7 @@ function ForgeFlowWorkspace() {
 
         {/* TAB 1: MISSION CONTROL */}
         {activeTab === "Mission Control" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in font-humanist">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in font-humanist">
             {/* Workspace KPIs */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {[
@@ -2555,7 +2644,7 @@ function ForgeFlowWorkspace() {
 
         {/* TAB 2: TAXONOMY MATRIX */}
         {activeTab === "Taxonomy Matrix" && (
-          <div className="p-6 space-y-6 max-w-7xl">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-slate-200">
               <div>
                 <h2 className="text-xl font-bold text-slate-900">Pre-Built Industrial Taxonomy Library</h2>
@@ -2563,7 +2652,7 @@ function ForgeFlowWorkspace() {
                   Select a manufacturing vertical to inspect relational equipment nodes, failure modes, and compliance frameworks.
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setShowIngestModal(true)}
@@ -3011,6 +3100,15 @@ function ForgeFlowWorkspace() {
 
 {/* TAB 3: QA REVIEW STUDIO */}
         {activeTab === "QA Review Studio" && reviewDrafts.length === 0 && (
+          <div className="m-4 sm:m-6 rounded-2xl border border-slate-200 bg-white p-8 text-center">
+            <p className="text-sm font-bold text-slate-900">No drafts yet</p>
+            <p className="mt-1 text-xs text-slate-600">Generate your first pages from the Taxonomy Matrix.</p>
+            <button type="button" onClick={() => handleRequestTabSwitch("Taxonomy Matrix")} className="btn-primary-premium mt-4 px-4 py-2 text-xs">
+              Open Taxonomy Matrix
+            </button>
+          </div>
+        )}
+        {activeTab === "QA Review Studio" && reviewDrafts.length > 0 && reviewDrafts.length === 0 && (
           <div className="m-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
             <h2 className="text-lg font-bold text-slate-900">{workspaceLoading ? "Loading drafts…" : "No saved drafts yet"}</h2>
             <p className="mx-auto mt-2 max-w-lg text-sm text-slate-500">
@@ -3024,7 +3122,7 @@ function ForgeFlowWorkspace() {
           </div>
         )}
         {activeTab === "QA Review Studio" && reviewDrafts.length > 0 && (
-          <div className="p-6 space-y-6 max-w-7xl">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
             {/* Top Toolbar */}
             <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-4 border-b border-slate-200">
               <div>
@@ -3106,7 +3204,7 @@ function ForgeFlowWorkspace() {
                   title={!isAdmin ? "Only Organization Administrators can publish to production CMS" : "Publish to Headless CMS"}
                   className={`px-4 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 transition ${
                     isAdmin
-                      ? "bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
+                      ? "bg-sky-600 hover:bg-sky-700 text-white cursor-pointer"
                       : "bg-slate-200 text-slate-400 cursor-not-allowed opacity-60"
                   }`}
                 >
@@ -3195,7 +3293,7 @@ function ForgeFlowWorkspace() {
 
               <div className="flex items-center gap-2.5 flex-wrap">
                 {/* Assign Reviewer Dropdown */}
-                <div className="flex items-center gap-1.5">
+                <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
                   <label htmlFor="qa-assign-reviewer" className="text-xs text-slate-500 font-semibold font-mono uppercase">
                     Assign:
                   </label>
@@ -3208,7 +3306,7 @@ function ForgeFlowWorkspace() {
                         void handleAssignReviewer(selectedDraft.id, e.target.value);
                       }
                     }}
-                    className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 cursor-pointer"
+                    className="w-full sm:w-auto min-w-0 max-w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 cursor-pointer"
                   >
                     <option value="">Choose Reviewer…</option>
                     {reviewers.map((r) => (
@@ -3465,15 +3563,7 @@ function ForgeFlowWorkspace() {
               <div className="lg:col-span-3 space-y-3">
                 <div className="flex items-center justify-between text-xs font-mono uppercase text-slate-500 font-bold">
                   <span>Batch Queue ({reviewDrafts.length})</span>
-                  {reviewDrafts.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setActionMessage(`Selected all ${reviewDrafts.length} drafts for bulk action.`)}
-                      className="text-sky-600 hover:text-sky-700 text-[10px] font-bold lowercase tracking-normal cursor-pointer"
-                    >
-                      select all
-                    </button>
-                  )}
+                  
                 </div>
 
                 {/* Queue Filter Controls */}
@@ -3486,7 +3576,7 @@ function ForgeFlowWorkspace() {
                     className="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-sky-500 text-slate-800 placeholder:text-slate-400"
                   />
                   <div className="flex gap-1">
-                    {(["ALL", "Review", "Approved", "Published"] as const).map((stage) => (
+                    {(["ALL", "In Review", "Approved", "Published"] as const).map((stage) => (
                       <button
                         key={stage}
                         type="button"
@@ -3516,7 +3606,7 @@ function ForgeFlowWorkspace() {
                     .map((d) => (
                     <button
                       key={d.id}
-                      onClick={() => setSelectedDraftId(d.id)}
+                      onClick={() => selectDraft(d.id)}
                       className={`w-full p-3.5 rounded-xl text-left border transition shadow-xs card-interactive ${selectedDraft.id === d.id
                         ? "bg-sky-50 border-sky-300 text-slate-900"
                         : "bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300"
@@ -3579,6 +3669,20 @@ function ForgeFlowWorkspace() {
                       Exported JSON-LD Schema
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    disabled={isEditingDraft}
+                    onClick={() => {
+                      setEditDraftTitle(selectedDraft.title);
+                      setEditDraftSummary(selectedDraft.summary);
+                      setEditSections(selectedDraft.sections.map((section) => ({ ...section })));
+                      setEditFaqs(selectedDraft.faqs.map((faq) => ({ ...faq })));
+                      setIsEditingDraft(true);
+                    }}
+                    className="btn-secondary-premium px-3.5 py-1.5 text-xs disabled:opacity-50"
+                  >
+                    <span className="css-icon-edit"></span> Edit content
+                  </button>
                   <a
                     href={`/api/drafts/${encodeURIComponent(String(selectedDraft.id))}/export`}
                     className="px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-sans font-bold text-xs shadow-2xs"
@@ -3783,7 +3887,7 @@ function ForgeFlowWorkspace() {
                           Copy Code
                         </button>
                       </div>
-                      <pre className="p-4 rounded-xl bg-slate-900 text-cyan-300 text-xs font-mono overflow-x-auto leading-relaxed max-h-96">
+                      <pre className="p-4 rounded-xl bg-white text-cyan-700 text-xs font-mono overflow-x-auto leading-relaxed max-h-96">
                         {selectedDraft.schema}
                       </pre>
                     </div>
@@ -3884,7 +3988,7 @@ function ForgeFlowWorkspace() {
 
         {/* TAB 4: RISK & COMPLIANCE ASSESSMENT */}
         {activeTab === "Risk & Compliance" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-slate-200">
               <div>
                 <h2 className="text-xl font-bold text-slate-900">Engineering Risk & Hallucination Assessment</h2>
@@ -3896,7 +4000,7 @@ function ForgeFlowWorkspace() {
                 type="button"
                 onClick={handleRunComplianceAudit}
                 disabled={isAuditingCompliance}
-                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-mono font-bold text-white shadow-xs flex items-center gap-2 transition cursor-pointer disabled:opacity-60"
+                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-xs font-mono font-bold text-white shadow-xs flex items-center gap-2 transition cursor-pointer disabled:opacity-60"
               >
                 {isAuditingCompliance ? (
                   <>
@@ -4078,15 +4182,15 @@ function ForgeFlowWorkspace() {
 
         {/* TAB 5: AEO SCHEMA HUB */}
         {activeTab === "AEO Schema Hub" && (
-          <div className="p-6 space-y-6 max-w-7xl">
-            <div className="flex justify-between items-center pb-4 border-b border-slate-200">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
+            <div className="flex flex-wrap gap-3 justify-between items-center pb-4 border-b border-slate-200">
               <div>
                 <h2 className="text-xl font-bold text-slate-900">AEO & GEO Multi-Schema Layer</h2>
                 <p className="text-xs text-slate-500">
                   Inspect and customize rich schema entities (FAQPage, HowTo, TechnicalSpecification) baked into every page.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setShowExecutiveBoardAuditModal(true)}
@@ -4148,7 +4252,7 @@ function ForgeFlowWorkspace() {
                     <span>JSON-LD Compliant</span>
                   </span>
                 </div>
-                <pre key={selectedSchemaType} className="p-4 rounded-xl bg-slate-900 text-cyan-300 text-xs font-mono overflow-x-auto leading-relaxed max-h-96 animate-fade-in">
+                <pre key={selectedSchemaType} className="p-4 rounded-xl bg-white text-cyan-700 text-xs font-mono overflow-x-auto leading-relaxed max-h-96 animate-fade-in">
                   {selectedSchemaType === "FAQPage" &&
                     JSON.stringify(
                       {
@@ -4287,7 +4391,7 @@ function ForgeFlowWorkspace() {
 
         {/* TAB 6: PUBLISHING PIPELINE */}
         {activeTab === "Publishing Pipeline" && (
-          <div className="p-6 space-y-6 max-w-7xl">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
             <div className="flex justify-between items-center pb-4 border-b border-slate-200">
               <div>
                 <h2 className="text-xl font-bold text-slate-900">Publishing Pipeline & CMS Connectors</h2>
@@ -4477,7 +4581,7 @@ function ForgeFlowWorkspace() {
 
         {/* TAB 6B: COMPETITOR AEO STEAL MATRIX */}
         {activeTab === "Competitor Displacer" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <CompetitorAeoDisplacer
               onGenerateCounterDraft={(slug) => {
                 setActionMessage(`Initiating Counter-Spec Engineering Draft: ${slug}`);
@@ -4489,175 +4593,176 @@ function ForgeFlowWorkspace() {
 
         {/* TAB 6C: GOOGLE SEARCH CONSOLE PERFORMANCE & SCHEMA DRIFT */}
         {activeTab === "GSC Performance" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <GoogleSearchConsoleSync />
           </div>
         )}
 
         {/* TAB: AUTONOMOUS INTERNAL LINKING CLUSTER */}
         {activeTab === "Internal Linking" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <InternalLinkingStudio />
           </div>
         )}
 
         {/* TAB: CONTENT REFRESH & DECAY ALERTS */}
         {activeTab === "Content Decay Alerts" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <ContentDecayAlerts />
           </div>
         )}
 
         {/* TAB: PROGRAMMATIC MATRIX GENERATOR */}
         {activeTab === "Programmatic Matrix" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <ProgrammaticMatrixGenerator />
           </div>
         )}
 
         {/* TAB: STANDARDS & COMPLIANCE FACT-CHECKER */}
         {activeTab === "Standards Fact-Checker" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <StandardsComplianceChecker />
           </div>
         )}
 
         {/* TAB: CLIENT CLAIM GUARDRAILS */}
         {activeTab === "Claim Guardrails" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <ClientClaimGuardrails />
           </div>
         )}
 
         {/* TAB: BRAND VOICE & KNOWLEDGE BASE */}
         {activeTab === "Brand Voice" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <BrandVoiceKnowledgeBase />
           </div>
         )}
 
         {/* TAB: REGIONAL LANGUAGE STUDIO */}
         {activeTab === "Regional Languages" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <RegionalLanguageStudio />
           </div>
         )}
 
         {/* TAB: LEAD ATTRIBUTION DASHBOARD */}
         {activeTab === "Lead Attribution" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <LeadAttributionDashboard />
           </div>
         )}
 
         {/* TAB: AEO PROMPT TESTER */}
         {activeTab === "AEO Prompt Tester" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <AeoPromptTester />
           </div>
         )}
 
         {/* TAB: SCHEDULED PUBLISH QUEUE */}
         {activeTab === "Scheduled Queue" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <ScheduledPublishQueue />
           </div>
         )}
 
         {/* TAB: WHITE-LABEL MODE */}
         {activeTab === "White-Label Mode" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <WhiteLabelConfig />
           </div>
         )}
 
         {/* TAB: COMPETITOR URL GAP ANALYSIS */}
         {activeTab === "Competitor URL Gaps" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <CompetitorUrlGapAnalysis />
           </div>
         )}
 
         {/* TAB: AHREFS & SEMRUSH CONNECTOR */}
         {activeTab === "Ahrefs & SEMrush" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <SeoToolsConnector />
           </div>
         )}
 
         {/* TAB: CLIENT ROI REPORT PDF EXPORT */}
         {activeTab === "Client ROI Report" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <ClientRoiReportPdfExport />
           </div>
         )}
 
         {/* TAB: USAGE & PLAN QUOTA METER */}
         {activeTab === "Usage & Quotas" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <UsageQuotaMeter />
           </div>
         )}
 
         {/* TAB: SELF-SERVE TAXONOMY EXPANDER */}
         {activeTab === "Taxonomy Expander" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <SelfServeTaxonomyExpander />
           </div>
         )}
 
         {/* TAB: MOBILE REVIEW SWIPE APP */}
         {activeTab === "Mobile Review App" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <MobileReviewSwipeApp />
           </div>
         )}
 
         {/* TAB: SURGICAL SECTION REGENERATOR */}
         {activeTab === "Section Regenerator" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <SectionRegeneratorStudio />
           </div>
         )}
 
         {/* TAB: AUTONOMOUS A/B HEADLINE TESTER */}
         {activeTab === "A/B Headlines" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <AbHeadlineTester />
           </div>
         )}
 
         {/* TAB: LIVE ERP DISTRIBUTOR STOCK ROUTER */}
         {activeTab === "ERP Stock Router" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <ErpStockBadgeWidget />
           </div>
         )}
 
         {/* TAB 6D: GLOBAL STANDARDIZER & METRIC CONVERTER */}
         {activeTab === "Global Standardizer" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <UnitStandardConverter />
           </div>
         )}
 
         {/* TAB 6E: INTERACTIVE 3D CAD COMPONENT INSPECTOR */}
         {activeTab === "3D CAD Inspector" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <CadExplodedViewStudio />
           </div>
         )}
 
         {/* ACCOUNT SECURITY: TWO-FACTOR AUTHENTICATION (all roles) */}
         {activeTab === "Account Security" && (
-          <div className="p-6 space-y-6 max-w-4xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-4xl animate-fade-in">
             <MfaSettingsCard />
+            <DeviceSessionsCard />
           </div>
         )}
 
         {/* TAB 6F: ENTERPRISE SAML 2.0 & SSO */}
         {activeTab === "Enterprise SSO" && isAdmin && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <EnterpriseSsoConfig />
             <EnterpriseScimProvisioning />
           </div>
@@ -4665,14 +4770,14 @@ function ForgeFlowWorkspace() {
 
         {/* TAB 6G: B2B BUYER INTENT & REVERSE-IP DEANONYMIZATION */}
         {activeTab === "Buyer Intent" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <BuyerIntentDiscovery />
           </div>
         )}
 
         {/* TAB 6H: DISTRIBUTOR & DEALER CO-MARKETING SYNDICATION */}
         {activeTab === "Distributor Co-Marketing" && isAdmin && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <DistributorSyndication />
             <MultiBrandDomainManager />
           </div>
@@ -4680,63 +4785,63 @@ function ForgeFlowWorkspace() {
 
         {/* TAB 6I: DEVELOPER API & HEADLESS WEBHOOKS */}
         {activeTab === "Developer API" && isAdmin && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <DeveloperApiPortal />
           </div>
         )}
 
         {/* TAB 6J: TRI-MODEL AI ROUTER & TOKEN COGS MARGIN */}
         {activeTab === "AI COGS & Router" && isAdmin && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <AiRouterCogsMonitor />
           </div>
         )}
 
         {/* TAB 6K: 1-CLICK ENGINEERING WHITEPAPER & SPEC SHEET GENERATOR */}
         {activeTab === "Engineering Whitepapers" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <TechnicalWhitepaperGenerator />
           </div>
         )}
 
         {/* TAB 6L: STEP CAD TO SCHEMA EXTRACTOR */}
         {activeTab === "STEP CAD Extractor" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <StepCadSchemaExtractor />
           </div>
         )}
 
         {/* TAB 6M: MULTI-LANGUAGE INDUSTRIAL LOCALIZATION */}
         {activeTab === "Standards Localization" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <IndustrialLocalizationStudio />
           </div>
         )}
 
         {/* TAB 6N: CLOSED-LOOP CRM & RFQ PIPELINE ATTRIBUTION */}
         {activeTab === "CRM Pipeline ROI" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <CrmPipelineAttribution />
           </div>
         )}
 
         {/* TAB 6O: OEM MDF CO-OP BILLING */}
         {activeTab === "OEM MDF Billing" && isAdmin && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <MdfCoOpBilling />
           </div>
         )}
 
         {/* TAB 6P: GENERATIVE ENGINE OPTIMIZATION SHARE OF VOICE */}
         {activeTab === "AI Share of Voice" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <GeoShareOfVoiceTracker />
           </div>
         )}
 
         {/* TAB 7: INDUSTRIAL ANALYTICS */}
         {activeTab === "Industrial Analytics" && (
-          <div className="p-6 space-y-6 max-w-7xl animate-fade-in">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl animate-fade-in">
             <div className="flex justify-between items-center pb-4 border-b border-slate-200">
               <div>
                 <h2 className="text-xl font-bold text-slate-900">Zero-Volume Search & AEO Citation Radar</h2>
@@ -4784,7 +4889,7 @@ function ForgeFlowWorkspace() {
                 <button
                   type="button"
                   onClick={openStripePortal}
-                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-2 shrink-0"
+                  className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-2 shrink-0"
                 >
                   <span className="css-icon-card"></span>
                   <span>Manage Billing & Invoices (Stripe Portal)</span>
@@ -4953,7 +5058,7 @@ function ForgeFlowWorkspace() {
 
         {/* TAB 8: WORKSPACE & RULES */}
         {activeTab === "Workspace & Rules" && isAdmin && (
-          <div className="p-6 space-y-6 max-w-7xl">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
             <div className="flex justify-between items-center pb-4 border-b border-slate-200">
               <div>
                 <h2 className="text-xl font-bold text-slate-900">Workspace Configuration & Deterministic Rules</h2>
@@ -5151,7 +5256,7 @@ function ForgeFlowWorkspace() {
                           setActionMessage(`Added "${newBannedWordInput.trim()}" to banned terms filter.`);
                         }
                       }}
-                      className="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-bold cursor-pointer"
+                      className="px-3.5 py-2 rounded-xl bg-sky-600 text-white font-bold cursor-pointer"
                     >
                       + Add
                     </button>
@@ -5332,7 +5437,7 @@ function ForgeFlowWorkspace() {
 
         {/* TAB 9: BILLING & QUOTAS */}
         {activeTab === "Billing & Quotas" && isAdmin && (
-          <div className="p-6 space-y-6 max-w-7xl">
+          <div className="p-4 sm:p-6 space-y-6 max-w-7xl">
             <div className="pb-4 border-b border-slate-200">
               <h2 className="text-xl font-bold text-slate-900">Subscription & Capacity Management</h2>
               <p className="text-xs text-slate-500">
@@ -5365,7 +5470,7 @@ function ForgeFlowWorkspace() {
                 <button
                   type="button"
                   onClick={openStripePortal}
-                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-2 shrink-0"
+                  className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-2 shrink-0"
                 >
                   <span className="css-icon-card"></span>
                   <span>Manage Billing & Invoices (Stripe Portal)</span>
@@ -5373,85 +5478,59 @@ function ForgeFlowWorkspace() {
               </div>
             )}
 
+            <div role="group" aria-label="Billing cycle" className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+              {(["monthly", "annual"] as const).map((cycle) => (
+                <button
+                  key={cycle}
+                  type="button"
+                  aria-pressed={billingCycle === cycle}
+                  onClick={() => setBillingCycle(cycle)}
+                  className={`rounded-lg px-4 py-1.5 text-xs font-bold ${billingCycle === cycle ? "bg-sky-600 text-white" : "text-slate-600 hover:bg-slate-50"}`}
+                >
+                  {cycle === "monthly" ? "Monthly" : "Annual"}
+                </button>
+              ))}
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {/* Starter */}
-              <div className="p-6 rounded-2xl border border-slate-200 bg-white shadow-xs flex flex-col justify-between">
-                <div>
-                  <div className="text-xs font-mono font-bold uppercase text-slate-500 mb-2">Plant Tier (Starter)</div>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-extrabold text-slate-900">$89</span>
-                    <span className="text-xs text-slate-500">/ month</span>
+              {PLANS.map((plan) => {
+                const current = billingUsage?.plan === plan.id || (plan.id === "pilot" && billingUsage?.plan === "starter");
+                return (
+                  <div key={plan.id} className={`flex flex-col rounded-2xl bg-white p-6 ${current ? "border-2 border-sky-600 shadow-md" : "border border-slate-200 shadow-xs"}`}>
+                    <p className="text-xs font-bold uppercase text-slate-500">
+                      {plan.name}
+                      {current && <span className="ml-2 rounded bg-sky-600 px-2 py-0.5 text-white">Current plan</span>}
+                    </p>
+                    <p className="mt-2 text-3xl font-extrabold text-slate-900">
+                      {usd(plan[billingCycle])} <span className="text-xs font-medium text-slate-500">/ month</span>
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {billingCycle === "annual" ? `${usd(plan.annual * 12)} billed once a year` : "Billed month to month"}
+                    </p>
+                    <ul className="mt-4 mb-6 space-y-1.5 border-t border-slate-100 pt-4 text-xs text-slate-700">
+                      {[pagesLabel(plan.pageLimit), ...PLAN_POINTS[plan.id]].map((point) => (
+                        <li key={point} className="flex items-center gap-1.5">
+                          <span className="css-icon-check text-emerald-600"></span> {point}
+                        </li>
+                      ))}
+                    </ul>
+                    {plan.id === "enterprise" ? (
+                      <Link href="/demo?tier=enterprise" className="btn-secondary-premium mt-auto py-2.5 text-center text-xs">
+                        Contact sales
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={current}
+                        onClick={() => void startCheckout(plan.id === "growth" ? "growth" : "starter")}
+                        className="btn-primary-premium mt-auto py-2.5 text-xs disabled:opacity-50"
+                      >
+                        {current ? "Current plan" : `Choose ${plan.name}`}
+                      </button>
+                    )}
                   </div>
-                  <p className="text-xs text-slate-500 mt-2">For single-facility manufacturers and solo industrial marketers.</p>
-                  <div className="mt-6 space-y-2 text-xs border-t border-slate-100 pt-4 text-slate-700">
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> 20 QA-Validated Pages / mo</div>
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> 1 Connected Domain</div>
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> 2 Industrial Verticals</div>
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> FAQPage &amp; Article JSON-LD</div>
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> CMS Export (HTML/MD)</div>
-                  </div>
-                </div>
-                <button
-                  onClick={() => void startCheckout("starter")}
-                  className="mt-6 w-full py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
-                >
-                  Select Starter Plan
-                </button>
-              </div>
-
-              {/* Growth */}
-              <div className="p-6 rounded-2xl border-2 border-sky-600 bg-white relative flex flex-col justify-between shadow-md">
-                <span className="absolute -top-3 right-4 px-2.5 py-0.5 rounded text-xs font-mono font-bold bg-sky-600 text-white shadow-xs">
-                  CURRENT TIER
-                </span>
-                <div>
-                  <div className="text-xs font-mono font-bold uppercase text-sky-700 mb-2">Assembly Tier (Growth)</div>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-extrabold text-slate-900">$229</span>
-                    <span className="text-xs text-slate-500">/ month</span>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-2">For scaling industrial B2B tech SaaS and multi-plant operations.</p>
-                  <div className="mt-6 space-y-2 text-xs border-t border-slate-100 pt-4 text-slate-700">
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> 100 QA-Validated Pages / mo</div>
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> 3 Connected Domains</div>
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> All 7 Pre-Built Verticals</div>
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> Multi-Schema (HowTo + Specs)</div>
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> Direct Webflow/WordPress API</div>
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> Custom URL Allowlists &amp; Fluff Gating</div>
-                  </div>
-                </div>
-                <button
-                  onClick={() => void startCheckout("growth")}
-                  className="mt-6 w-full py-2.5 rounded-xl bg-sky-600 text-xs font-bold text-white shadow-sm hover:bg-sky-500 transition"
-                >
-                  Active Subscription
-                </button>
-              </div>
-
-              {/* Agency */}
-              <div className="p-6 rounded-2xl border border-slate-200 bg-white shadow-xs flex flex-col justify-between">
-                <div>
-                  <div className="text-xs font-mono font-bold uppercase text-purple-700 mb-2">Fleet Tier (Agency)</div>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-extrabold text-slate-900">$799</span>
-                    <span className="text-xs text-slate-500">/ month</span>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-2">For specialized B2B agencies managing multiple client retainers.</p>
-                  <div className="mt-6 space-y-2 text-xs border-t border-slate-100 pt-4 text-slate-700">
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> 400 Pages included (+$1.75/pg overage)</div>
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> Unlimited Client Tenants</div>
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> White-Label Portal &amp; CNAME</div>
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> 15 Team &amp; Client Seats</div>
-                    <div className="flex items-center gap-1.5"><span className="css-icon-check text-emerald-600"></span> Dedicated Taxonomy Engineer</div>
-                  </div>
-                </div>
-                <button
-                  onClick={() => void openBillingPortal()}
-                  className="mt-6 w-full py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
-                >
-                  Manage Agency Retainer
-                </button>
-              </div>
+                );
+              })}
             </div>
 
             {/* Verified Engineering Parameter & Tolerance Index */}
@@ -5515,6 +5594,8 @@ function ForgeFlowWorkspace() {
           </div>
         )}
 
+        </TabErrorBoundary>
+
         {/* WORKSPACE CONSOLE ENTERPRISE FOOTER */}
         <footer className="mt-12 border-t border-slate-200 bg-white/80 py-6 px-6 text-xs text-slate-500 rounded-b-2xl">
           <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
@@ -5530,7 +5611,7 @@ function ForgeFlowWorkspace() {
               <span className="text-slate-300">|</span>
               <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                Engine Operational (SLA 99.9%)
+                Engine Operational
               </span>
             </div>
 
@@ -5700,6 +5781,27 @@ function ForgeFlowWorkspace() {
                             <span className="text-xs text-slate-500 font-mono">({rev.yearsOfExperience} yrs exp)</span>
                           </div>
                           <p className="text-xs font-medium text-sky-700">{rev.jobTitle}</p>
+                          {isAdmin && !rev.userId && rev.organizationId !== "global" && (
+                            <form
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                void handleLinkReviewer(rev.id, String(new FormData(e.currentTarget).get("userEmail")));
+                              }}
+                              className="flex flex-wrap items-center gap-2 pt-1"
+                            >
+                              <input
+                                type="email"
+                                name="userEmail"
+                                required
+                                aria-label={`Team member email for ${rev.name}`}
+                                placeholder="Team member email"
+                                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900"
+                              />
+                              <button type="submit" disabled={isReviewBusy} className="btn-secondary-premium px-3 py-1.5 text-xs disabled:opacity-50">
+                                Link for sign-off
+                              </button>
+                            </form>
+                          )}
                           {rev.bio && <p className="text-xs text-slate-600 leading-relaxed mt-1">{rev.bio}</p>}
                           {rev.linkedInUrl && (
                             <a
@@ -5734,6 +5836,19 @@ function ForgeFlowWorkspace() {
                 </h4>
                 <form onSubmit={handleCreateReviewer} className="space-y-3.5 bg-slate-50 p-4 rounded-xl border border-slate-200">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="sm:col-span-2">
+                      <label htmlFor="reviewer-email" className="block text-[11px] font-mono uppercase font-bold text-slate-600 mb-1">
+                        Team member email (only they can sign off with this profile)
+                      </label>
+                      <input
+                        id="reviewer-email"
+                        type="email"
+                        required
+                        value={newReviewerEmail}
+                        onChange={(e) => setNewReviewerEmail(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                      />
+                    </div>
                     <div>
                       <label className="block text-[11px] font-mono uppercase font-bold text-slate-600 mb-1">
                         Full Name &amp; Title
@@ -5881,17 +5996,15 @@ function ForgeFlowWorkspace() {
                 <label className="block text-[11px] font-mono uppercase font-bold text-slate-700 mb-1">
                   Signing Application Engineer
                 </label>
-                <select
-                  value={signOffReviewerId || selectedDraft.pageReview?.reviewerId || reviewers[0]?.id || ""}
-                  onChange={(e) => setSignOffReviewerId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                >
-                  {reviewers.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} — {r.jobTitle} ({r.credentials})
-                    </option>
-                  ))}
-                </select>
+                {myReviewer ? (
+                  <p className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-900">
+                    {myReviewer.name}, {myReviewer.jobTitle} ({myReviewer.credentials})
+                  </p>
+                ) : (
+                  <p role="alert" className="px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-800">
+                    You cannot sign off yet. An administrator must add a reviewer profile linked to your email.
+                  </p>
+                )}
               </div>
 
               {/* Decision Radio */}
@@ -6069,26 +6182,19 @@ function ForgeFlowWorkspace() {
                 <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-3 animate-fade-in">
                   <div className="flex items-center gap-2 text-emerald-900 font-bold text-sm">
                     <span className="css-icon-check text-emerald-600"></span>
-                    <span>1-Click Syndication Successful!</span>
+                    <span>Sent to your CMS</span>
                   </div>
                   <p className="text-emerald-800 text-xs">
-                    Article is now published on <strong>{cmsPublishSuccess.provider}</strong> with verified canonical authority and JSON-LD schema.
+                    Your <strong>{cmsPublishSuccess.provider}</strong> endpoint accepted the article with its JSON-LD schema.
                   </p>
-                  <div className="p-3 rounded-xl bg-white border border-emerald-200 font-mono text-[11px] space-y-1">
-                    <div className="flex items-center justify-between text-slate-500">
-                      <span>LIVE POST URL:</span>
-                      <span className="text-emerald-700 font-bold">HTTP 200 OK</span>
-                    </div>
-                    <div className="font-bold text-slate-900 break-all">{cmsPublishSuccess.publishedUrl}</div>
-                  </div>
+                  {cmsPublishSuccess.publishedUrl ? (
+                    <a href={cmsPublishSuccess.publishedUrl} target="_blank" rel="noopener noreferrer" className="block break-all font-mono text-[11px] font-bold text-sky-700 underline">
+                      {cmsPublishSuccess.publishedUrl}
+                    </a>
+                  ) : (
+                    <p className="text-emerald-800">Your CMS did not return a live address. Check it there.</p>
+                  )}
                   <div className="flex gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => window.open(cmsPublishSuccess.publishedUrl, "_blank")}
-                      className="btn-primary-premium flex-1 py-2 text-xs font-bold text-center"
-                    >
-                      Open Live Article &rarr;
-                    </button>
                     <button
                       type="button"
                       onClick={() => setShowCmsPublishModal(false)}
@@ -6198,25 +6304,27 @@ function ForgeFlowWorkspace() {
       />
 
       {/* C-Suite Board Audit Report Modal */}
-      <ExecutiveAuditReportModal
-        isOpen={showExecutiveBoardAuditModal}
-        onClose={() => setShowExecutiveBoardAuditModal(false)}
-      />
+      {showExecutiveBoardAuditModal && (
+        <ExecutiveAuditReportModal isOpen onClose={() => setShowExecutiveBoardAuditModal(false)} />
+      )}
 
       {/* Universal Command Palette — Cmd+K / Ctrl+K */}
+      {showCommandPalette && (
       <CommandPaletteModal
-        isOpen={showCommandPalette}
+        isOpen
         onClose={() => setShowCommandPalette(false)}
         onNavigateTab={(tab) => { handleRequestTabSwitch(tab); setShowCommandPalette(false); }}
         drafts={reviewDrafts}
-        onSelectDraft={(id) => { setSelectedDraftId(id); setActiveTab("QA Review Studio"); }}
+        onSelectDraft={(id) => { selectDraft(id); handleRequestTabSwitch("QA Review Studio"); }}
         onTriggerAction={(actionId) => {
+          if (actionId === "ingest-modal") handleRequestTabSwitch("Taxonomy Matrix");
           if (actionId === "compliance") { void handleRunComplianceAudit(); }
           else if (actionId === "ingest-modal") { setShowIngestModal(true); }
           else if (actionId === "aeo-sim") { void runAeoSimulation(); }
         }}
         isAdmin={isAdmin}
       />
+      )}
 
       {/* Unsaved Changes Guard Modal */}
       <UnsavedChangesGuardModal
@@ -6230,8 +6338,8 @@ function ForgeFlowWorkspace() {
       <ToastNotificationHost toasts={toasts} onDismiss={handleDismissToast} />
 
       {/* Cmd+K Trigger Hint (bottom-left) */}
-      <div className="fixed bottom-5 left-5 z-40 hidden lg:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700 text-[10px] font-mono text-slate-400 backdrop-blur-sm shadow-xl pointer-events-none select-none">
-        <span className="text-slate-300 font-bold">⌘K</span>
+      <div className="fixed bottom-5 left-5 z-40 hidden lg:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-[10px] font-mono text-slate-500 backdrop-blur-sm shadow-xl pointer-events-none select-none">
+        <span className="text-slate-600 font-bold">⌘K</span>
         <span>Command Palette</span>
       </div>
     </div>

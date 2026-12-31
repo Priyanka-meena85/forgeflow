@@ -71,17 +71,17 @@ export async function POST(req: NextRequest) {
       organizationId: orgId,
       userId: session.user.id,
       userRole: session.user.role,
-      action: "GDPR_ARTICLE_17_DATA_PURGED",
+      action: "GDPR_ARTICLE_17_ERASURE_REQUESTED",
       resourceType: "ORGANIZATION",
       resourceId: orgId,
       metadata: { initiatedBy: session.user.email },
-      details: { summary: "Permanent cryptographic purge requested and recorded under GDPR Article 17." },
+      details: { summary: "Erasure requested under GDPR Article 17. Data has not been deleted yet." },
     });
 
     return NextResponse.json({
       success: true,
-      message: "Organization data scrubbed and marked for immutable cryptographic purge.",
-      status: "COMPLETED",
+      message: "Your erasure request has been recorded. No data has been deleted yet; it must be processed manually.",
+      status: "REQUESTED",
     });
   } catch (err: unknown) {
     console.error("[api/compliance/gdpr] Request failed:", err);

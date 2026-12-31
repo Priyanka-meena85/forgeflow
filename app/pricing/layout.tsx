@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
+import { PLANS, usd } from "@/lib/plans";
 
 export const metadata: Metadata = buildMetadata({
   title: "Pricing & Plans | ForgeFlow — Industrial AEO & SEO Content Engine",
-  description: "Transparent pricing for industrial manufacturers. Industrial Pilot from $199/mo, Growth OEM $479/mo, Enterprise Global $1,199/mo. ROI calculator included. 14-day free pilot.",
+  description: `Industrial SEO and AEO plans from ${usd(PLANS[0].annual)}/month billed annually. ${PLANS.map((p) => `${p.name} ${usd(p.annual)}`).join(", ")}.`,
   path: "/pricing",
 });
 

@@ -74,31 +74,31 @@ export function CompetitorAeoDisplacer({ onGenerateCounterDraft }: { onGenerateC
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-sky-950 text-white shadow-md relative overflow-hidden">
+      <div className="p-6 rounded-2xl bg-gradient-to-r from-white via-slate-50 to-sky-50 text-slate-900 shadow-md relative overflow-hidden">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
           <div>
-            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 font-mono text-[10px] uppercase font-bold tracking-wider mb-2">
+            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-700 font-mono text-[10px] uppercase font-bold tracking-wider mb-2">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
               Competitive Answer Engine Intelligence
             </div>
-            <h2 className="text-xl font-black tracking-tight text-white">
+            <h2 className="text-xl font-black tracking-tight text-slate-900">
               AEO Competitor Displacer &amp; Citation Steal Matrix
             </h2>
-            <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
+            <p className="text-xs text-slate-600 mt-1 max-w-2xl leading-relaxed">
               Identify where Google AI Overviews and Perplexity cite competing OEMs (Parker Hannifin, Alfa Laval, Carrier). Scan their technical specification gaps and generate certified counter-spec articles to displace their citations.
             </p>
           </div>
 
           {summary && (
-            <div className="flex items-center gap-4 bg-white/5 border border-white/10 rounded-xl p-3 shrink-0">
+            <div className="flex items-center gap-4 bg-slate-100 border border-slate-200 rounded-xl p-3 shrink-0">
               <div className="text-right">
-                <span className="text-[10px] font-mono text-slate-400 uppercase block">Displaceable Pipeline</span>
-                <span className="text-lg font-black text-emerald-400">{summary.totalPipelineAtRisk}</span>
+                <span className="text-[10px] font-mono text-slate-500 uppercase block">Displaceable Pipeline</span>
+                <span className="text-lg font-black text-emerald-700">{summary.totalPipelineAtRisk}</span>
               </div>
-              <div className="h-8 w-px bg-white/10"></div>
+              <div className="h-8 w-px bg-slate-100"></div>
               <div>
-                <span className="text-[10px] font-mono text-slate-400 uppercase block">Average Spec Gap</span>
-                <span className="text-lg font-black text-amber-400">{summary.averageCompetitorGapScore}%</span>
+                <span className="text-[10px] font-mono text-slate-500 uppercase block">Average Spec Gap</span>
+                <span className="text-lg font-black text-amber-700">{summary.averageCompetitorGapScore}%</span>
               </div>
             </div>
           )}

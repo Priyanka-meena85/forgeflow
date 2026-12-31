@@ -34,7 +34,7 @@ export async function dispatchWeeklyExecutiveDigest(recipients: DigestRecipient[
         successCount++;
         await recordAuditLog({
           organizationId: recipient.organizationId,
-          userId: "system-cron",
+          userId: null, // system job: AuditLog.userId references a real user
           userRole: "ADMIN",
           action: "WEEKLY_EXECUTIVE_DIGEST_SENT",
           resourceType: "EXECUTIVE_REPORT",

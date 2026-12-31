@@ -230,7 +230,7 @@ export function MfaSettingsCard() {
             <button type="button" onClick={downloadCodes} className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium hover:bg-slate-50 cursor-pointer">
               Download .txt
             </button>
-            <button type="button" onClick={() => { setRecoveryCodes([]); setStep("idle"); }} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold cursor-pointer">
+            <button type="button" onClick={() => { setRecoveryCodes([]); setStep("idle"); }} className="px-4 py-2 rounded-xl bg-sky-600 text-white text-sm font-semibold cursor-pointer">
               I&apos;ve saved them
             </button>
           </div>

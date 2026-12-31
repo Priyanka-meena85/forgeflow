@@ -16,7 +16,6 @@ interface SowData {
   commercials: {
     implementationFee: string;
     monthlySubscription: string;
-    serviceLevelAgreement: string;
     targetDelivery: string;
   };
   status: string;
@@ -72,19 +71,19 @@ export function WhiteGloveOnboardingModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-zinc-950 border border-zinc-800 rounded-xl shadow-2xl p-5 sm:p-8 text-zinc-100 my-auto max-h-[90dvh] overflow-y-auto">
-        <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
+      <div className="relative w-full max-w-2xl bg-slate-50 border border-slate-200 rounded-xl shadow-2xl p-5 sm:p-8 text-slate-900 my-auto max-h-[90dvh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-4 border-b border-slate-200">
           <div>
-            <span className="px-2.5 py-0.5 text-xs font-mono bg-amber-950 text-amber-400 border border-amber-800 rounded">
+            <span className="px-2.5 py-0.5 text-xs font-mono bg-amber-50 text-amber-700 border border-amber-200 rounded">
               WHITE-GLOVE CONCIERGE
             </span>
-            <h2 className="text-lg sm:text-xl font-bold mt-1 text-white">
+            <h2 className="text-lg sm:text-xl font-bold mt-1 text-slate-900">
               Assisted Enterprise Implementation Sprint
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="text-zinc-500 hover:text-zinc-300 text-sm p-1 rounded"
+            className="text-slate-500 hover:text-slate-600 text-sm p-1 rounded"
           >
             ✕
           </button>
@@ -92,39 +91,35 @@ export function WhiteGloveOnboardingModal({
 
         {sow ? (
           <div className="mt-6 space-y-6">
-            <div className="p-4 bg-emerald-950/40 border border-emerald-800 rounded-lg text-emerald-300 text-sm">
-              <strong className="block text-emerald-400 font-semibold mb-1">
+            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 text-sm">
+              <strong className="block text-emerald-700 font-semibold mb-1">
                 Statement of Work #{sow.sowId} Generated!
               </strong>
               Your dedicated Industrial Solutions Engineer will reach out within 2 business hours.
             </div>
 
             <div className="space-y-4 text-xs">
-              <div className="p-3 bg-zinc-900 border border-zinc-800 rounded">
-                <span className="font-mono text-zinc-400 uppercase">Commercial Terms:</span>
+              <div className="p-3 bg-white border border-slate-200 rounded">
+                <span className="font-mono text-slate-500 uppercase">Commercial Terms:</span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
                   <div>
-                    <span className="text-zinc-400">Implementation:</span>
-                    <p className="font-bold text-white">{sow.commercials.implementationFee}</p>
+                    <span className="text-slate-500">Implementation:</span>
+                    <p className="font-bold text-slate-900">{sow.commercials.implementationFee}</p>
                   </div>
                   <div>
-                    <span className="text-zinc-400">Recurring Tier:</span>
-                    <p className="font-bold text-white">{sow.commercials.monthlySubscription}</p>
+                    <span className="text-slate-500">Recurring Tier:</span>
+                    <p className="font-bold text-slate-900">{sow.commercials.monthlySubscription}</p>
                   </div>
                   <div>
-                    <span className="text-zinc-400">Delivery SLA:</span>
-                    <p className="font-bold text-white">{sow.commercials.targetDelivery}</p>
-                  </div>
-                  <div>
-                    <span className="text-zinc-400">Standard Uptime:</span>
-                    <p className="font-bold text-white">{sow.commercials.serviceLevelAgreement}</p>
+                    <span className="text-slate-500">Target delivery:</span>
+                    <p className="font-bold text-slate-900">{sow.commercials.targetDelivery}</p>
                   </div>
                 </div>
               </div>
 
               <div>
-                <h4 className="font-semibold text-zinc-300 uppercase font-mono mb-2">Scope of Work:</h4>
-                <ul className="space-y-1.5 list-disc list-inside text-zinc-400">
+                <h4 className="font-semibold text-slate-600 uppercase font-mono mb-2">Scope of Work:</h4>
+                <ul className="space-y-1.5 list-disc list-inside text-slate-500">
                   {sow.deliverables.map((item, idx) => (
                     <li key={idx}>{item}</li>
                   ))}
@@ -132,10 +127,10 @@ export function WhiteGloveOnboardingModal({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-800">
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
               <button
                 onClick={() => window.print()}
-                className="px-4 py-2 text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded border border-zinc-700 transition"
+                className="px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded border border-slate-200 transition"
               >
                 Print / Save SOW PDF
               </button>
@@ -149,59 +144,59 @@ export function WhiteGloveOnboardingModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-slate-500">
               Our Senior Solutions Engineers handle 100% of the heavy lifting: CAD parsing, GD&T tolerance mapping, and direct CMS schema injection for your enterprise catalog.
             </p>
 
             {error && (
-              <div className="p-3 bg-red-950/60 border border-red-800 rounded text-red-300 text-xs">
+              <div className="p-3 bg-red-50 border border-red-200 rounded text-red-700 text-xs">
                 {error}
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1">Company / OEM Name</label>
+              <label className="block text-xs font-medium text-slate-600 mb-1">Company / OEM Name</label>
               <input
                 type="text"
                 required
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
                 placeholder="e.g. Apex Hydraulic Motion LLC"
-                className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded text-sm text-white focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 bg-white border border-slate-200 rounded text-sm text-slate-900 focus:outline-none focus:border-indigo-500"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">Engineering Contact Name</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Engineering Contact Name</label>
                 <input
                   type="text"
                   required
                   value={contactName}
                   onChange={(e) => setContactName(e.target.value)}
                   placeholder="e.g. Marcus Vance"
-                  className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded text-sm text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded text-sm text-slate-900 focus:outline-none focus:border-indigo-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">Corporate Email</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Corporate Email</label>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="e.g. m.vance@apexmotion.com"
-                  className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded text-sm text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded text-sm text-slate-900 focus:outline-none focus:border-indigo-500"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1">Catalog Size (Estimated SKUs / CAD Drawings)</label>
+              <label className="block text-xs font-medium text-slate-600 mb-1">Catalog Size (Estimated SKUs / CAD Drawings)</label>
               <select
                 value={catalogSize}
                 onChange={(e) => setCatalogSize(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded text-sm text-white focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 bg-white border border-slate-200 rounded text-sm text-slate-900 focus:outline-none focus:border-indigo-500"
               >
                 <option value="100">Up to 100 SKUs (Pilot Sprint)</option>
                 <option value="250">Up to 250 SKUs (Growth OEM)</option>
@@ -210,11 +205,11 @@ export function WhiteGloveOnboardingModal({
               </select>
             </div>
 
-            <div className="pt-4 border-t border-zinc-800 flex items-center justify-end gap-3">
+            <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white rounded border border-zinc-800 transition"
+                className="px-4 py-2 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 rounded border border-slate-200 transition"
               >
                 Cancel
               </button>

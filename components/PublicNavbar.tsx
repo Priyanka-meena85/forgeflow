@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { INDUSTRIAL_SECTORS } from "@/lib/industriesDirectory";
@@ -14,6 +14,19 @@ interface PublicNavbarProps {
 export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: PublicNavbarProps) {
   const [activeDropdown, setActiveDropdown] = useState<"features" | "industries" | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // While the phone/tablet menu is open: close on Escape and stop the page behind from scrolling.
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileMenuOpen(false);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [mobileMenuOpen]);
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs font-humanist">
@@ -34,11 +47,11 @@ export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: Pub
                 <span className="text-lg font-black tracking-tight text-slate-900">
                   Forge<span className="text-sky-600">Flow</span>
                 </span>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                <span className="whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-sky-50 text-sky-700 border border-sky-200 lg:hidden xl:inline">
                   AEO &amp; SEO
                 </span>
               </div>
-              <p className="text-[10.5px] font-mono uppercase tracking-wider text-slate-500 font-medium">
+              <p className="whitespace-nowrap text-[10.5px] font-mono uppercase tracking-wider text-slate-500 font-medium lg:hidden xl:block">
                 Industrial Content Engine
               </p>
             </div>
@@ -46,7 +59,7 @@ export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: Pub
         </div>
 
         {/* Desktop Navigation Links with Mega-Menus */}
-        <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-6 text-sm font-semibold text-slate-700">
+        <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-4 xl:gap-6 whitespace-nowrap text-sm font-semibold text-slate-700">
           {/* 1. Features Mega-Menu (Matches iFactory AI Solutions reference) */}
           <div
             className="relative"
@@ -90,20 +103,7 @@ export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: Pub
                       AI Search Architecture
                     </div>
                     <Link
-                      href="/features#serp-simulator"
-                      onClick={() => setActiveDropdown(null)}
-                      className="block p-2 rounded-xl hover:bg-slate-50 transition group"
-                    >
-                      <div className="font-bold text-slate-900 group-hover:text-sky-600 flex items-center gap-1.5">
-                        <span className="css-icon-search text-sky-600"></span>
-                        <span>AI SERP Simulator</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 font-normal mt-0.5 leading-snug">
-                        Google SGE, Perplexity &amp; ChatGPT live answer preview
-                      </p>
-                    </Link>
-                    <Link
-                      href="/features#schema-hub"
+                      href="/features"
                       onClick={() => setActiveDropdown(null)}
                       className="block p-2 rounded-xl hover:bg-slate-50 transition group"
                     >
@@ -115,19 +115,6 @@ export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: Pub
                         Deterministic JSON-LD TechArticle &amp; FAQ syndication
                       </p>
                     </Link>
-                    <Link
-                      href="/features#competitor-displacer"
-                      onClick={() => setActiveDropdown(null)}
-                      className="block p-2 rounded-xl hover:bg-slate-50 transition group"
-                    >
-                      <div className="font-bold text-slate-900 group-hover:text-sky-600 flex items-center gap-1.5">
-                        <span className="css-icon-bolt text-sky-600"></span>
-                        <span>Citation Steal Matrix</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 font-normal mt-0.5 leading-snug">
-                        Displace competitor PDFs on zero-volume queries
-                      </p>
-                    </Link>
                   </div>
 
                   {/* Column 2: Engineering QA & Specs */}
@@ -136,7 +123,7 @@ export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: Pub
                       Engineering QA &amp; Risk
                     </div>
                     <Link
-                      href="/features#deterministic-qa"
+                      href="/features"
                       onClick={() => setActiveDropdown(null)}
                       className="block p-2 rounded-xl hover:bg-slate-50 transition group"
                     >
@@ -148,32 +135,6 @@ export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: Pub
                         Closed-loop word count, fluff &amp; spec validation
                       </p>
                     </Link>
-                    <Link
-                      href="/features#standards-crosswalk"
-                      onClick={() => setActiveDropdown(null)}
-                      className="block p-2 rounded-xl hover:bg-slate-50 transition group"
-                    >
-                      <div className="font-bold text-slate-900 group-hover:text-sky-600 flex items-center gap-1.5">
-                        <span className="css-icon-gear text-sky-600"></span>
-                        <span>DIN / JIS Crosswalk</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 font-normal mt-0.5 leading-snug">
-                        1-Click global unit &amp; alloy localization
-                      </p>
-                    </Link>
-                    <Link
-                      href="/features#cad-inspector"
-                      onClick={() => setActiveDropdown(null)}
-                      className="block p-2 rounded-xl hover:bg-slate-50 transition group"
-                    >
-                      <div className="font-bold text-slate-900 group-hover:text-sky-600 flex items-center gap-1.5">
-                        <span className="css-icon-box text-sky-600"></span>
-                        <span>3D CAD Inspector</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 font-normal mt-0.5 leading-snug">
-                        WebGL 360° exploded view &amp; tolerance tooltips
-                      </p>
-                    </Link>
                   </div>
 
                   {/* Column 3: Direct Headless CMS */}
@@ -182,7 +143,7 @@ export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: Pub
                       Publishing &amp; Distribution
                     </div>
                     <Link
-                      href="/features#headless-cms"
+                      href="/features"
                       onClick={() => setActiveDropdown(null)}
                       className="block p-2 rounded-xl hover:bg-slate-50 transition group"
                     >
@@ -191,24 +152,11 @@ export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: Pub
                         <span>1-Click CMS Publisher</span>
                       </div>
                       <p className="text-[11px] text-slate-500 font-normal mt-0.5 leading-snug">
-                        WordPress VIP, Webflow &amp; Shopify B2B connectors
+                        WordPress, Webflow &amp; signed webhook
                       </p>
                     </Link>
                     <Link
-                      href="/features#dealer-syndication"
-                      onClick={() => setActiveDropdown(null)}
-                      className="block p-2 rounded-xl hover:bg-slate-50 transition group"
-                    >
-                      <div className="font-bold text-slate-900 group-hover:text-sky-600 flex items-center gap-1.5">
-                        <span className="css-icon-grid text-sky-600"></span>
-                        <span>Dealer Co-Marketing</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 font-normal mt-0.5 leading-snug">
-                        Multi-brand subdomain publishing with rel=canonical
-                      </p>
-                    </Link>
-                    <Link
-                      href="/features#kanban"
+                      href="/features"
                       onClick={() => setActiveDropdown(null)}
                       className="block p-2 rounded-xl hover:bg-slate-50 transition group"
                     >
@@ -217,7 +165,7 @@ export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: Pub
                         <span>Publishing Kanban</span>
                       </div>
                       <p className="text-[11px] text-slate-500 font-normal mt-0.5 leading-snug">
-                        Chief reliability engineer sign-off gate
+                        Engineer sign-off gate
                       </p>
                     </Link>
                   </div>
@@ -226,24 +174,24 @@ export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: Pub
                   <div className="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/80 flex flex-col justify-between">
                     <div>
                       <div className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider mb-2">
-                        Enterprise Grade
+                        Built in
                       </div>
                       <ul className="space-y-1.5 text-[11px] text-slate-600">
                         <li className="flex items-center gap-1.5 font-medium">
                           <span className="css-icon-check text-emerald-600"></span>
-                          <span>SAML 2.0 &amp; Okta SSO</span>
+                          <span>Two-factor sign-in</span>
                         </li>
                         <li className="flex items-center gap-1.5 font-medium">
                           <span className="css-icon-check text-emerald-600"></span>
-                          <span>SCIM User Provisioning</span>
+                          <span>Role-based access</span>
                         </li>
                         <li className="flex items-center gap-1.5 font-medium">
                           <span className="css-icon-check text-emerald-600"></span>
-                          <span>Tri-Model AI COGS Router</span>
+                          <span>Engineer sign-off gate</span>
                         </li>
                         <li className="flex items-center gap-1.5 font-medium">
                           <span className="css-icon-check text-emerald-600"></span>
-                          <span>SOC2 / ISO 27001 Multi-Tenant RLS</span>
+                          <span>Tamper-evident audit log</span>
                         </li>
                       </ul>
                     </div>
@@ -251,7 +199,7 @@ export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: Pub
                       <Link
                         href="/features"
                         onClick={() => setActiveDropdown(null)}
-                        className="block w-full py-2 px-3 text-center bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition shadow-xs"
+                        className="block w-full py-2 px-3 text-center bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-bold transition shadow-xs"
                       >
                         Explore All Features &rarr;
                       </Link>
@@ -466,20 +414,20 @@ export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: Pub
         </nav>
 
         {/* Right Action Buttons */}
-        <div className="hidden lg:flex items-center gap-3">
+        <div className="hidden lg:flex items-center gap-2 xl:gap-3 whitespace-nowrap">
           {/* Quick Demo Access Button */}
           {onOpenDemo ? (
             <button
               type="button"
               onClick={onOpenDemo}
-              className="px-3.5 py-1.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-900 text-sm font-semibold transition cursor-pointer"
+              className="hidden xl:inline-block px-3.5 py-1.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-900 text-sm font-semibold transition cursor-pointer"
             >
               Book A Demo
             </button>
           ) : (
             <Link
               href="/demo"
-              className="px-3.5 py-1.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-900 text-sm font-semibold transition cursor-pointer"
+              className="hidden xl:inline-block px-3.5 py-1.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-900 text-sm font-semibold transition cursor-pointer"
             >
               Book A Demo
             </Link>
@@ -543,10 +491,11 @@ export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: Pub
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer"
             aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
           >
-            <span aria-hidden="true" className={mobileMenuOpen ? "css-icon-cross" : "css-icon-grid"}></span>
+            <span aria-hidden="true" className={mobileMenuOpen ? "css-icon-cross" : "css-icon-menu"}></span>
           </button>
         </div>
       </div>
@@ -625,27 +574,11 @@ export function PublicNavbar({ onOpenAuth, onOpenDemo, activeNav = "home" }: Pub
             </Link>
             <div className="pt-1 border-t border-slate-100 flex flex-wrap gap-2 px-2 text-xs font-medium text-slate-500">
               <Link
-                href="/case-studies"
-                onClick={() => setMobileMenuOpen(false)}
-                className="hover:text-slate-900 py-1"
-              >
-                Case Studies
-              </Link>
-              <span>&bull;</span>
-              <Link
                 href="/blog"
                 onClick={() => setMobileMenuOpen(false)}
                 className="hover:text-slate-900 py-1"
               >
                 Engine Blog
-              </Link>
-              <span>&bull;</span>
-              <Link
-                href="/roi-calculator"
-                onClick={() => setMobileMenuOpen(false)}
-                className="hover:text-slate-900 py-1"
-              >
-                ROI Calculator
               </Link>
               <span>&bull;</span>
               <Link

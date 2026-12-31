@@ -5,6 +5,17 @@ import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 const ALLOWED_BILLING_CYCLES = new Set(["annual", "monthly"]);
 
+/** Server-side source of truth for what each Stripe price buys. */
+function planForPriceId(priceId: string): string | null {
+  const plans: Array<[string | undefined, string]> = [
+    [process.env.STRIPE_STARTER_PRICE_ID, "starter"],
+    [process.env.STRIPE_PILOT_PRICE_ID, "pilot"],
+    [process.env.STRIPE_GROWTH_PRICE_ID, "growth"],
+    [process.env.STRIPE_FLEET_PRICE_ID, "fleet"],
+  ];
+  return plans.find(([id]) => id?.trim() === priceId)?.[1] ?? null;
+}
+
 function allowedPriceIds(): Set<string> {
   return new Set(
     [
@@ -64,6 +75,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unknown pricing plan." }, { status: 400 });
     }
 
+    const paidPlan = planForPriceId(priceId);
+    if (!paidPlan) {
+      return NextResponse.json({ error: "This price is not linked to a plan yet." }, { status: 503 });
+    }
+
     // Real production Stripe checkout session
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
@@ -79,10 +95,10 @@ export async function POST(request: Request) {
       cancel_url: `${baseUrl}/pricing`,
       metadata: {
         organizationId: user.organizationId,
-        planName,
+        planName: paidPlan,
         billingCycle,
       },
-      subscription_data: { metadata: { organizationId: user.organizationId, planName } },
+      subscription_data: { metadata: { organizationId: user.organizationId, planName: paidPlan } },
     });
 
     return NextResponse.json({ url: session.url });

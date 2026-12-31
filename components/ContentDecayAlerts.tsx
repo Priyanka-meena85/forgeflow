@@ -19,7 +19,7 @@ export function ContentDecayAlerts() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-zinc-800 gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 text-xs font-mono bg-amber-950 text-amber-400 border border-amber-800 rounded">
+            <span className="px-2 py-0.5 text-xs font-mono bg-amber-50 text-amber-700 border border-amber-200 rounded">
               CONTENT REFRESH &amp; DECAY ALERTS
             </span>
             <span className="text-xs text-zinc-400 font-mono">MarketMuse / Frase Equivalent</span>
@@ -35,7 +35,7 @@ export function ContentDecayAlerts() {
 
       <div className="space-y-4">
         {pages.length === 0 ? (
-          <div className="p-8 text-center bg-zinc-900/30 border border-zinc-800 rounded-lg text-emerald-400 text-xs">
+          <div className="p-8 text-center bg-white border border-slate-200 rounded-lg text-emerald-700 text-xs">
             ✓ All catalog pages are currently operating at peak freshness and citation dominance.
           </div>
         ) : (
@@ -44,7 +44,7 @@ export function ContentDecayAlerts() {
             return (
               <div
                 key={page.id}
-                className="p-5 bg-zinc-900/80 border border-zinc-800 rounded-xl space-y-4 hover:border-zinc-700 transition"
+                className="p-5 bg-white border border-slate-200 rounded-xl space-y-4 hover:border-slate-200 transition"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
@@ -52,39 +52,39 @@ export function ContentDecayAlerts() {
                       <span
                         className={`px-2 py-0.5 text-[10px] font-mono font-bold rounded ${
                           page.urgency === "CRITICAL"
-                            ? "bg-red-950 text-red-400 border border-red-800"
-                            : "bg-amber-950 text-amber-400 border border-amber-800"
+                            ? "bg-red-50 text-red-700 border border-red-200"
+                            : "bg-amber-50 text-amber-700 border border-amber-200"
                         }`}
                       >
                         {page.urgency} DECAY
                       </span>
-                      <span className="text-xs text-red-400 font-mono font-bold">
+                      <span className="text-xs text-red-700 font-mono font-bold">
                         {page.trafficLossPercentage}% Impressions / Citations
                       </span>
                     </div>
-                    <h3 className="text-base font-bold text-white mt-1">{page.title}</h3>
-                    <p className="text-xs text-zinc-400 font-mono">{page.url}</p>
+                    <h3 className="text-base font-bold text-slate-900 mt-1">{page.title}</h3>
+                    <p className="text-xs text-slate-500 font-mono">{page.url}</p>
                   </div>
 
                   <div className="text-right shrink-0">
-                    <span className="text-xs text-zinc-400">Rank Drift:</span>
+                    <span className="text-xs text-slate-500">Rank Drift:</span>
                     <div className="text-sm font-mono font-bold">
-                      <span className="text-emerald-400">#{page.previousCitationRank}</span>
-                      <span className="text-zinc-500 mx-1">→</span>
-                      <span className="text-red-400">#{page.currentCitationRank}</span>
+                      <span className="text-emerald-700">#{page.previousCitationRank}</span>
+                      <span className="text-slate-500 mx-1">→</span>
+                      <span className="text-red-700">#{page.currentCitationRank}</span>
                     </div>
-                    <span className="text-[10px] text-zinc-500">Updated {page.lastUpdatedDaysAgo} days ago</span>
+                    <span className="text-[10px] text-slate-500">Updated {page.lastUpdatedDaysAgo} days ago</span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 bg-zinc-950/60 rounded border border-zinc-800/80 text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 bg-slate-50 rounded border border-slate-200 text-xs">
                   <div>
-                    <span className="font-mono text-zinc-400 uppercase">Root Cause Diagnosis:</span>
-                    <p className="text-zinc-300 mt-0.5">{page.decayReason}</p>
+                    <span className="font-mono text-slate-500 uppercase">Root Cause Diagnosis:</span>
+                    <p className="text-slate-600 mt-0.5">{page.decayReason}</p>
                   </div>
                   <div>
-                    <span className="font-mono text-indigo-400 uppercase">Recommended Remediation:</span>
-                    <p className="text-zinc-200 mt-0.5 font-medium">{page.recommendedFix}</p>
+                    <span className="font-mono text-indigo-700 uppercase">Recommended Remediation:</span>
+                    <p className="text-slate-800 mt-0.5 font-medium">{page.recommendedFix}</p>
                   </div>
                 </div>
 

@@ -106,14 +106,14 @@ export function StepCadSchemaExtractor() {
               rows={12}
               value={stepInput}
               onChange={(e) => setStepInput(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-slate-950 text-slate-200 p-3.5 text-xs font-mono outline-none focus:border-sky-600 leading-relaxed"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 text-slate-800 p-3.5 text-xs font-mono outline-none focus:border-sky-600 leading-relaxed"
             />
           </div>
 
           <button
             onClick={handleParse}
             disabled={loading}
-            className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider transition cursor-pointer shadow-sm flex items-center justify-center gap-2"
+            className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs uppercase tracking-wider transition cursor-pointer shadow-sm flex items-center justify-center gap-2"
           >
             {loading ? (
               <>
@@ -140,7 +140,7 @@ export function StepCadSchemaExtractor() {
                 <button
                   onClick={() => setActiveTab("Tolerances")}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    activeTab === "Tolerances" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    activeTab === "Tolerances" ? "bg-sky-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
                   Tolerances
@@ -148,7 +148,7 @@ export function StepCadSchemaExtractor() {
                 <button
                   onClick={() => setActiveTab("SchemaJSON")}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    activeTab === "SchemaJSON" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    activeTab === "SchemaJSON" ? "bg-sky-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
                   Schema JSON-LD
@@ -197,7 +197,7 @@ export function StepCadSchemaExtractor() {
                   </div>
                 </div>
               ) : (
-                <pre className="p-4 rounded-xl bg-slate-950 text-emerald-400 font-mono text-[11px] overflow-x-auto max-h-[380px] leading-relaxed">
+                <pre className="p-4 rounded-xl bg-slate-50 text-emerald-700 font-mono text-[11px] overflow-x-auto max-h-[380px] leading-relaxed">
                   {JSON.stringify(result.schemaGraph, null, 2)}
                 </pre>
               )
