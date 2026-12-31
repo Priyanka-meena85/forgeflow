@@ -12,6 +12,7 @@ import type { CmsIntegration } from "@/components/CmsPublishingManager";
 import type { InvoiceItem } from "@/components/EnterpriseInvoicingManager";
 import { TabErrorBoundary } from "@/components/TabErrorBoundary";
 import { DemoNotice } from "@/components/DemoNotice";
+import { FoundingOffer } from "@/components/FoundingOffer";
 import { PLANS, PLAN_POINTS, pagesLabel, usd } from "@/lib/plans";
 import { DeviceSessionsCard } from "@/components/DeviceSessionsCard";
 
@@ -5492,6 +5493,8 @@ function ForgeFlowWorkspace() {
               ))}
             </div>
 
+            <FoundingOffer />
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {PLANS.map((plan) => {
                 const current = billingUsage?.plan === plan.id || (plan.id === "pilot" && billingUsage?.plan === "starter");
@@ -5502,10 +5505,11 @@ function ForgeFlowWorkspace() {
                       {current && <span className="ml-2 rounded bg-sky-600 px-2 py-0.5 text-white">Current plan</span>}
                     </p>
                     <p className="mt-2 text-3xl font-extrabold text-slate-900">
-                      {usd(plan[billingCycle])} <span className="text-xs font-medium text-slate-500">/ month</span>
+                      {plan.monthly === null && <span className="text-xs font-medium text-slate-500">from </span>}
+                      {usd(billingCycle === "monthly" && plan.monthly !== null ? plan.monthly : plan.annual)} <span className="text-xs font-medium text-slate-500">/ month</span>
                     </p>
                     <p className="text-xs text-slate-500">
-                      {billingCycle === "annual" ? `${usd(plan.annual * 12)} billed once a year` : "Billed month to month"}
+                      {plan.monthly === null ? "Annual contract only" : billingCycle === "annual" ? `${usd(plan.annual * 12)} billed once a year` : "Billed month to month"}
                     </p>
                     <ul className="mt-4 mb-6 space-y-1.5 border-t border-slate-100 pt-4 text-xs text-slate-700">
                       {[pagesLabel(plan.pageLimit), ...PLAN_POINTS[plan.id]].map((point) => (

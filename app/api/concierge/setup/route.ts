@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
       ],
       commercials: {
         implementationFee: "$4,500 (One-Time White-Glove Concierge Sprint)",
-        monthlySubscription: "$1,499 / Month (Growth OEM Tier)",
+        monthlySubscription: "$999 / Month (Growth, billed annually)",
         targetDelivery: `${targetLaunchDays || 30} Business Days from Kickoff`,
       },
       status: "ENGAGEMENT_CONFIRMED",

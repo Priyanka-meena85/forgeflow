@@ -199,7 +199,7 @@ export function WhiteGloveOnboardingModal({
                 className="w-full px-3 py-2 bg-white border border-slate-200 rounded text-sm text-slate-900 focus:outline-none focus:border-indigo-500"
               >
                 <option value="100">Up to 100 SKUs (Pilot Sprint)</option>
-                <option value="250">Up to 250 SKUs (Growth OEM)</option>
+                <option value="250">Up to 250 SKUs (Growth)</option>
                 <option value="500">Up to 500 SKUs (Enterprise Comprehensive)</option>
                 <option value="1500">1,000+ SKUs (Custom Multi-Plant Implementation)</option>
               </select>

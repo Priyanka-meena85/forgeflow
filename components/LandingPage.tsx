@@ -1,6 +1,7 @@
 "use client";
 
-import { PLANS, PLAN_POINTS, pagesLabel } from "@/lib/plans";
+import { FoundingOffer } from "@/components/FoundingOffer";
+import { PLANS, PLAN_POINTS, pagesLabel, usd } from "@/lib/plans";
 
 import { safeJson } from "@/lib/safeJson";
 import { useState, useEffect } from "react";
@@ -1436,7 +1437,7 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 </tr>
                 <tr>
                   <td className="p-4 font-bold text-slate-900">Monthly Cost Structure</td>
-                  <td className="p-4 font-semibold text-indigo-900 bg-indigo-50/40">From $799 / month (annual billing)</td>
+                  <td className="p-4 font-semibold text-indigo-900 bg-indigo-50/40">From $399 / month (annual billing)</td>
                   <td className="p-4 text-slate-600">$20 – $100/mo (raw tool without domain taxonomy or QA)</td>
                   <td className="p-4 text-slate-600">$5,000 – $15,000/mo agency retainer</td>
                 </tr>
@@ -1711,6 +1712,8 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
             </div>
           </div>
 
+          <FoundingOffer />
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
             {PLANS.map((plan) => (
               <div
@@ -1724,12 +1727,13 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
                 )}
                 <h3 className="text-base font-bold text-slate-900">{plan.name}</h3>
                 <div className="mt-3 flex items-baseline gap-1">
+                  {plan.monthly === null && <span className="text-sm text-slate-500">from</span>}
                   <span className="text-4xl font-black text-slate-900">
-                    ${(pricingBilling === "annual" ? plan.annual : plan.monthly).toLocaleString("en-US")}
+                    {usd(pricingBilling === "monthly" && plan.monthly !== null ? plan.monthly : plan.annual)}
                   </span>
                   <span className="text-sm text-slate-500">/month</span>
                 </div>
-                <p className="text-xs text-slate-500">{pricingBilling === "annual" ? "Billed annually" : "Billed month-to-month"}</p>
+                <p className="text-xs text-slate-500">{plan.monthly === null ? "Annual contract only" : pricingBilling === "annual" ? "Billed annually" : "Billed month-to-month"}</p>
                 <p className="mt-4 text-sm font-semibold text-slate-800">{pagesLabel(plan.pageLimit)}</p>
                 <ul className="mt-3 mb-6 space-y-2 text-sm text-slate-600">
                   {PLAN_POINTS[plan.id].map((point) => (
@@ -3079,8 +3083,8 @@ export function LandingPage({ onAuthenticated, defaultAuthMode }: LandingPagePro
               description: "Programmatic SEO and Answer Engine Optimization (AEO) platform generating engineer-reviewed technical landing pages for heavy equipment manufacturers.",
               offers: {
                 "@type": "AggregateOffer",
-                lowPrice: "799",
-                highPrice: "3999",
+                lowPrice: "399",
+                highPrice: "2500",
                 offerCount: 3,
                 priceCurrency: "USD",
               },

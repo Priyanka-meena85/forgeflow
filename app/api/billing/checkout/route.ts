@@ -4,6 +4,7 @@ import { errorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { PLAN_CONFIGS } from "@/lib/billing";
+import { FOUNDING_OFFER } from "@/lib/plans";
 
 export async function POST(request: Request) {
   const user = await getSessionUser();
@@ -49,6 +50,19 @@ export async function POST(request: Request) {
     return errorResponse("Checkout is not available for this plan.", 503);
   }
 
+  // The advertised founding offer must be applied, never silently skipped. New subscribers only.
+  let coupon: string | undefined;
+  if (FOUNDING_OFFER) {
+    const org = await db.organization.findUnique({ where: { id: user.organizationId } });
+    if (!org?.stripeSubscriptionId) {
+      coupon = process.env[`STRIPE_COUPON_FOUNDING_${cycle.toUpperCase()}`]?.trim();
+      if (!coupon) {
+        console.error(`Founding offer is on but the ${cycle} coupon is not configured.`);
+        return errorResponse("Checkout is not available right now.", 503);
+      }
+    }
+  }
+
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
   const origin = new URL(request.url).origin;
   let session: Stripe.Checkout.Session;
@@ -56,6 +70,7 @@ export async function POST(request: Request) {
     session = await stripe.checkout.sessions.create({
     mode: "subscription",
     line_items: [{ price: priceId, quantity: 1 }],
+    ...(coupon ? { discounts: [{ coupon }] } : {}),
     customer_email: user.email,
     client_reference_id: user.organizationId,
     metadata: { organizationId: user.organizationId, plan: targetPlan.id, cycle },

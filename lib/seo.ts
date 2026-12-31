@@ -17,7 +17,7 @@ export const SITE = {
   url: resolveSiteUrl(),
   tagline: "Industrial SEO & AEO for Equipment Manufacturers",
   description:
-    "Industrial SEO and AEO software for equipment manufacturers. Engineer-reviewed pages built to rank on Google and be cited by AI. Plans from $799/month.",
+    "Industrial SEO and AEO software for equipment manufacturers. Engineer-reviewed pages built to rank on Google and be cited by AI. Plans from $399/month.",
   locale: "en_US",
   twitterHandle: process.env.NEXT_PUBLIC_TWITTER_HANDLE?.trim() || undefined,
   logo: "/logo-icon.png",
